@@ -1,0 +1,105 @@
+---
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+# Published as: ghcr.io/<org>/arcos-nvidia
+# PHASE 2: This variant is prepared but NOT yet active in the build matrix
+# (see .github/workflows/build.yml). To activate it, uncomment
+# "recipe-nvidia.yml" there.
+name: arcos-nvidia
+description: Arcos with NVIDIA drivers (akmods, signed)
+
+base-image: ghcr.io/ublue-os/main
+image-version: 44
+
+modules:
+  - type: files
+    files:
+      - source: system
+        destination: /
+      - source: system-nvidia # NVIDIA-specific files (env vars etc.)
+        destination: /
+
+  - type: dnf
+    repos:
+      copr:
+        # Own COPR (~/copr, github.com/arcaneon/copr): full Hyprland stack
+        # (hyprland-git, hyprland-plugins-git, uwsm, hyprlock, hypridle,
+        # hyprpolkitagent + all libraries) plus quickshell-git and caelestia-*.
+        # Packages are built by the "build-copr" workflow of the copr repo -
+        # that must have run first.
+        - arcaneon/arcos
+    install:
+      packages:
+        # Hyprland stack (COPR; -git variants, matching Fedora 44)
+        - hyprland-git
+        - hyprland-plugins-git
+        - uwsm
+        - hyprlock
+        - hypridle
+        - hyprpolkitagent
+        # - hyprland-share-picker # included in the portal since xdg-desktop-portal-hyprland 1.4
+        #                          - only enable if needed
+
+        # Portals (from the Fedora repos)
+        - xdg-desktop-portal-hyprland
+
+        # Caelestia stack (COPR): quickshell-git replaces Fedora's quickshell
+        # (Epoch 1 + Obsoletes) - Caelestia needs the git snapshot.
+        # caelestia-cli pulls in python-materialyoucolor.
+        - quickshell-git
+        - caelestia-shell
+        - caelestia-cli
+
+        # Session/desktop basics
+        - dex-autostart # XDG autostart under Hyprland (Flatpak apps etc.)
+        - kitty
+        - mako
+        - wofi
+        - wlogout
+        - swww
+        - grim
+        - slurp
+        - swappy
+        - cliphist
+        - brightnessctl
+        - playerctl
+        - pavucontrol
+    remove:
+      packages:
+        # Firefox ships as a Flatpak
+        - firefox
+        - firefox-langpacks
+
+  - type: akmods
+    # NVIDIA driver as signed akmods (automatically rebuilt on kernel
+    # updates). "nvidia-open": open kernel modules (Turing and newer,
+    # mandatory from Blackwell on); alternative for older cards: "nvidia"
+    nvidia-driver: nvidia-open
+
+  - type: default-flatpaks
+    configurations:
+      - notify: true
+        scope: system
+        install:
+          - org.mozilla.firefox
+          - org.gnome.Loupe
+      - scope: user
+
+  - type: justfiles
+    validate: true
+    include:
+      - arcos.just
+
+  # Deliberately NO yafti module: yafti is deprecated and unmaintained
+  # upstream (Universal Blue); it also does not start automatically under
+  # Hyprland (no XDG autostart). The first-boot experience comes from
+  # /etc/skel defaults, ujust recipes and documentation instead.
+  # If wanted later: add the yafti module here and put the configuration in
+  # files/system/usr/share/ublue-os/firstboot/yafti.yml.
+
+  - type: os-release
+    properties:
+      ID: arcos
+      NAME: Arcos
+      PRETTY_NAME: Arcos
+
+  - type: signing

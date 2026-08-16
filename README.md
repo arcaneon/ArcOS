@@ -1,0 +1,94 @@
+# Arcos
+
+A Fedora Atomic Desktop with **Hyprland** (Wayland compositor) and
+**Caelestia** (desktop shell based on QuickShell) - modeled after Aurora /
+Universal Blue, built with [BlueBuild](https://blue-build.org).
+
+- **Base:** `ghcr.io/ublue-os/main:44` (Fedora 44, brings ujust, Flathub setup and more)
+- **Hyprland:** own COPR `arcaneon/arcos` (full stack: `hyprland-git`, `hyprland-plugins-git`, `uwsm`, `hyprlock`, `hypridle`, `hyprpolkitagent` + all libraries)
+- **Shell:** own COPR `arcaneon/arcos` (`quickshell-git` + `caelestia-shell`/`caelestia-cli`)
+- **Variants:** `arcos` (today) and `arcos-nvidia` (prepared, Phase 2)
+
+The detailed project checklist lives in [`CHECKLIST.md`](CHECKLIST.md).
+
+## Repo structure
+
+```
+recipes/
+  recipe.yml          # active variant "arcos"
+  recipe-nvidia.yml   # NVIDIA variant (Phase 2, not yet in the build matrix)
+files/
+  system/             # copied to / (skeletons, defaults, ...)
+  system-nvidia/      # only in the NVIDIA variant (env vars etc.)
+  justfiles/arcos.just# ujust recipes (hello-arcos, setup-hyprland, ...)
+  scripts/            # optional build scripts (script module)
+.github/workflows/build.yml
+```
+
+## Installation (rebase)
+
+The image is published as `ghcr.io/<org>/arcos`. From an existing Fedora
+Atomic installation:
+
+```bash
+# First rebase onto the unsigned image (installs signature policy and key):
+rpm-ostree rebase ostree-unverified-registry:ghcr.io/<org>/arcos:latest
+systemctl reboot
+# Then switch to the signed image:
+rpm-ostree rebase ostree-image-signed:docker://ghcr.io/<org>/arcos:latest
+systemctl reboot
+```
+
+The `latest` tag always points to the newest build; the Fedora version comes
+from `recipe.yml` (`image-version: 44`).
+
+## First boot
+
+- **No first-boot wizard**: yafti is deprecated upstream and would not start
+  under Hyprland anyway. Instead: good `/etc/skel` defaults + `ujust` recipes
+  (see below) + this documentation.
+- Note about `dex`: Hyprland has no XDG autostart - therefore `dex` is
+  preinstalled and wired into the default Hyprland config via `exec-once`
+  (Flatpak apps with autostart entries etc.).
+- `ujust` lists all Arcos helper commands (e.g. `ujust setup-hyprland`,
+  `ujust setup-shell`).
+- The default Hyprland config lives as a skeleton at
+  `files/system/etc/skel/.config/hypr/hyprland.conf`. **Caelestia** is the
+  intended desktop shell (`github.com/caelestia-dots/shell`) - the
+  integration is in progress, details and plan in `CHECKLIST.md` section 4
+  (important: Caelestia needs `quickshell-git`, not the Fedora package).
+
+## NVIDIA variant (Phase 2)
+
+`recipes/recipe-nvidia.yml` is prepared but not yet active. To activate it,
+uncomment the line `- recipe-nvidia.yml` in the matrix in
+`.github/workflows/build.yml`. The drivers come from the `akmods` module
+(`nvidia-driver: nvidia-open`, signed, kernel-independent). NVIDIA-specific
+env vars belong in `files/system-nvidia/etc/environment.d/`.
+
+## Signing
+
+The images are signed with cosign in CI. Before the first build:
+
+```bash
+cosign generate-key-pair
+```
+
+- Store the private key as the GitHub secret `SIGNING_SECRET`
+- Publish `cosign.pub` in the repo (for verification by users)
+
+## ISO
+
+A bootable installer ISO can be generated from the built OCI image with
+`bootc-image-builder` - see the
+[BlueBuild docs](https://blue-build.org/how-to/generate-iso/).
+
+## Local development
+
+```bash
+# Install the BlueBuild CLI (see https://blue-build.org/how-to/setup/)
+bluebuild build recipes/recipe.yml
+```
+
+> Note: the build downloads the base image and packages from the network
+> (ghcr.io, COPR, Fedora repos) and takes a while on the first run.
