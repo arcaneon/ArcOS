@@ -319,4 +319,10 @@ The project scaffold already exists (forked BlueBuild template, see
    added (`bluebuild generate-iso`); installer test still open
 8. Phase 2: activate `recipe-nvidia.yml` in the workflow matrix, verify the
    NVIDIA env vars with real hardware
-9. Branding (logos, Plymouth, GRUB) + website
+9. Branding (logos, Plymouth, GRUB theme) + website - bootloader stays
+   shim + GRUB2 (Fedora default, managed by bootupd); systemd-boot only as
+   a long-term option
+10. Hibernation: deferred. Anaconda stays interactive (custom partitioning
+    allows adding a swap partition/LV). Hibernation would additionally need
+    `resume=`, a real swap partition (zram cannot hibernate) and Secure Boot
+    OFF (kernel lockdown) - document if it ever comes up
