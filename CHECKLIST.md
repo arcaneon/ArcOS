@@ -71,6 +71,8 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
       Caelestia's lock and idle handling is verified in the running image.
 - [x] Terminal + base apps: `kitty`, `brightnessctl`, `playerctl`, `pavucontrol`
       (file manager still open)
+- [x] `keyd` (own COPR) installed + enabled; **no default layout** - users
+      create `/etc/keyd/<layout>` themselves
 - [x] **Config defaults (Lua)**: image-owned defaults in
       `/usr/share/arcos/hypr/defaults.lua`, user bootstrap
       `/etc/skel/.config/hypr/hyprland.lua` (copied once), user overrides in

@@ -12,9 +12,9 @@ Universal Blue, built with [BlueBuild](https://blue-build.org).
   boot (LUKS already protects the system); a first-boot service generates
   `/etc/greetd/config.toml` once and never overwrites it. A Quickshell-based
   greeter is planned as a Caelestia fork module.
-- **keyd** ships for custom keyboard layouts: the daemon comes from our COPR,
-  but layouts are **user-owned** - each user creates their configs in
-  `/etc/keyd/<layout>` themselves (ArcOS ships no default layout).
+- **keyd** (key remapping daemon from our COPR) is installed and enabled, but
+  ArcOS ships **no default layout**: each user creates their configs in
+  `/etc/keyd/<layout>` themselves (requires sudo).
 
 The detailed project checklist lives in [`CHECKLIST.md`](CHECKLIST.md).
 
