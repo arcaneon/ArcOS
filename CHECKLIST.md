@@ -33,9 +33,11 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
 - [x] **Base image**: `ublue-os/main` - inherits the whole Universal Blue
       infrastructure (ujust, topgrade, quality defaults).
 - [x] **Fedora version**: F44 (current stable; quickshell exists since F44).
-- [ ] **Display manager**: SDDM (used by Aurora), GDM or
-      `greetd`+`tuigreet`/`reGreet`. For a pure Hyprland system SDDM is the
-      pragmatic choice.
+- [x] **Display manager**: `greetd` (in Fedora) with the default `agreety`
+      greeter. Auto-login of the first regular user after boot (LUKS protects
+      the system) via a first-boot oneshot (`arcos-autologin.service`,
+      never overwrites `/etc/greetd/config.toml`). A Quickshell-based
+      greeter is planned as a Caelestia fork module (Phase 2+).
 - [ ] **Update channels**: `stable` / `latest` / `gts` - define a tag strategy.
 - [x] **Name & branding**: "Fedora" is a protected trademark - the project must
       not carry the name (that's why UB images are called "Aurora", "Bluefin",
@@ -60,9 +62,9 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
 - [x] `hyprpolkitagent` - authentication dialogs (pkexec, sudo GUI)
 - [x] `uwsm` - starts Hyprland systemd-integrated; the session file ships with
       `hyprland-git-uwsm` / the `uwsm` package
-- [x] Tools: `grim` + `slurp` (official repos), `swappy`, `cliphist`, `swww`,
-      `wlogout`, launcher (`wofi`), notifications (`mako`), `hyprlock` +
-      `hypridle`
+- [x] Tools: `grim` + `slurp`, `swappy`, `cliphist`, `brightnessctl`,
+      `playerctl` (launcher/notifications/wallpaper/logout via Caelestia);
+      `hyprlock` + `hypridle` as fallback lock/idle
 - [x] Toolchain slimmed down: wofi, mako, swww and wlogout removed (Caelestia
       ships launcher, notifications, wallpaper and logout UI). hyprlock and
       hypridle are KEPT for now as a fallback lock/idle - remove once

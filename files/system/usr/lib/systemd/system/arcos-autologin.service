@@ -1,0 +1,12 @@
+[Unit]
+Description=Set up ArcOS auto-login (first boot only)
+After=local-fs.target
+Before=greetd.service
+ConditionPathExists=!/etc/greetd/config.toml
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/arcos/autologin.sh
+
+[Install]
+WantedBy=multi-user.target

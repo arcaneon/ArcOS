@@ -51,6 +51,8 @@ modules:
 
         # Session/desktop basics. Launcher, notifications, wallpaper, logout
         # and lock UI come from Caelestia - so no wofi/mako/swww/wlogout here.
+        - greetd # display manager (auto-login via arcos-autologin)
+        - greetd-greeter # agreety (fallback login if auto-login is disabled)
         - dex-autostart # XDG autostart under Hyprland (Flatpak apps etc.)
         - kitty
         - grim

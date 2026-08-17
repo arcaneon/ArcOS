@@ -8,6 +8,13 @@ Universal Blue, built with [BlueBuild](https://blue-build.org).
 - **Hyprland:** own COPR `arcaneon/arcos` (full stack: `hyprland`, `hyprland-plugins`, `uwsm`, `hyprlock`, `hypridle`, `hyprpolkitagent` + all libraries; release line 0.56.2, aligned with the official community COPR)
 - **Shell:** own COPR `arcaneon/arcos` (`quickshell-git` + `caelestia-shell`/`caelestia-cli`)
 - **Variants:** `arcos` (today) and `arcos-nvidia` (prepared, Phase 2)
+- **Login:** `greetd` with **auto-login** of the first regular user after
+  boot (LUKS already protects the system); a first-boot service generates
+  `/etc/greetd/config.toml` once and never overwrites it. A Quickshell-based
+  greeter is planned as a Caelestia fork module.
+- **keyd** ships for custom keyboard layouts: the daemon comes from our COPR,
+  but layouts are **user-owned** - each user creates their configs in
+  `/etc/keyd/<layout>` themselves (ArcOS ships no default layout).
 
 The detailed project checklist lives in [`CHECKLIST.md`](CHECKLIST.md).
 
