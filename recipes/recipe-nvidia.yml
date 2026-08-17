@@ -138,9 +138,13 @@ modules:
   # files/system/usr/share/ublue-os/firstboot/yafti.yml.
 
   - type: os-release
+    # Branding via NAME/PRETTY_NAME/VARIANT only. ID must stay "fedora":
+    # bootc-image-builder picks its distro definition from the ID and only
+    # knows fedora/centos/rhel (a custom ID breaks the installer ISO).
     properties:
-      ID: arcos
       NAME: ArcOS
       PRETTY_NAME: ArcOS
+      VARIANT: ArcOS
+      VARIANT_ID: arcos
 
   - type: signing

@@ -156,8 +156,10 @@ To-dos:
         with a KDE KCM (issue #93); Bazzite maintains a yafti fork as the
         "Bazzite Portal" (app, no autostart). For Arcos the Hyprland-native
         equivalent would be a QuickShell welcome widget (later).
-- [ ] Branding: `/usr/lib/os-release` (`NAME`, `PRETTY_NAME`, `VERSION`,
-      `VARIANT_ID`), GRUB theme, Plymouth, wallpaper, fonts (e.g. Inter)
+- [x] Branding: `/usr/lib/os-release` (`NAME`, `PRETTY_NAME`, `VARIANT`,
+      `VARIANT_ID=arcos`). `ID` stays `fedora` on purpose -
+      bootc-image-builder resolves its distro definition from the ID.
+      GRUB theme, Plymouth, wallpaper, fonts still open
 - [x] Hyprland skeleton via `/etc/skel` (Lua bootstrap + user.lua template);
       Caelestia defaults ship in `/etc/xdg/quickshell/caelestia/` (XDG
       layering). Config-update safety contract: image replaces only `/usr`,
