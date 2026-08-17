@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
-# Published as: ghcr.io/<org>/arcos-nvidia
+# Published as: ghcr.io/arcaneon/arcos-nvidia
 # PHASE 2: This variant is prepared but NOT yet active in the build matrix
 # (see .github/workflows/build.yml). To activate it, uncomment
 # "recipe-nvidia.yml" there.

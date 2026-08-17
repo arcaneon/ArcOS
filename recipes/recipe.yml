@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
-# Published as: ghcr.io/<org>/arcos
+# Published as: ghcr.io/arcaneon/arcos
 name: arcos
 description: Fedora Atomic Desktop with Hyprland + Caelestia
 

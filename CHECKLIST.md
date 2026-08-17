@@ -280,12 +280,13 @@ The project scaffold already exists (forked BlueBuild template, see
 2. Push the COPR packaging repo (`~/copr`) to GitHub, add `COPR_CONFIG`
    (secret) + `COPR_PROJECT` (variable), run the `build-copr` workflow until
    all packages are green
-3. Create the GitHub repo/org for this repo, replace the `<org>` placeholder
-   in `README.md`, generate a cosign key pair and store `SIGNING_SECRET` as a
+3. ~~Create the GitHub repo/org~~ -> done: `github.com/arcaneon/ArcOS`,
+   `<org>` placeholder replaced with `arcaneon` (`ghcr.io/arcaneon/arcos`).
+   Open: generate a cosign key pair and store `SIGNING_SECRET` as a
    GitHub secret
 4. Trigger the first CI build (workflow `arcos`) - requires step 2 to have
    finished
-5. Test the image in a VM (rebase onto `ghcr.io/<org>/arcos:latest`)
+5. Test the image in a VM (rebase onto `ghcr.io/arcaneon/arcos:latest`)
 6. ~~Adapt the QuickShell config from Omarchy~~ -> **integrate Caelestia**:
    packaging (COPR RPMs: quickshell-git, caelestia-shell, caelestia-cli) is
    prepared; remaining: slim down the toolchain, defaults + fonts, see

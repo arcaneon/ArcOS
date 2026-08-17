@@ -27,15 +27,15 @@ files/
 
 ## Installation (rebase)
 
-The image is published as `ghcr.io/<org>/arcos`. From an existing Fedora
+The image is published as `ghcr.io/arcaneon/arcos`. From an existing Fedora
 Atomic installation:
 
 ```bash
 # First rebase onto the unsigned image (installs signature policy and key):
-rpm-ostree rebase ostree-unverified-registry:ghcr.io/<org>/arcos:latest
+rpm-ostree rebase ostree-unverified-registry:ghcr.io/arcaneon/arcos:latest
 systemctl reboot
 # Then switch to the signed image:
-rpm-ostree rebase ostree-image-signed:docker://ghcr.io/<org>/arcos:latest
+rpm-ostree rebase ostree-image-signed:docker://ghcr.io/arcaneon/arcos:latest
 systemctl reboot
 ```
 
