@@ -34,6 +34,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The current bootc-image-builder no longer pulls the target image
+      # itself - it must be present in the podman storage beforehand.
+      # Login with the GitHub token so this also works for private packages.
+      - name: Pull image
+        run: |
+          echo "${{ github.token }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman pull ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
+
       # Reference: ublue-os/image-template (build-disk.yml). The action runs
       # bootc-image-builder in a container; chown makes the output readable
       # for the runner user.
