@@ -30,7 +30,7 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
 
 ## 2. Fundamental decisions
 
-- [x] **Base image**: `ublue-os/main` - inherits the whole Universal Blue
+- [x] **Base image**: `ublue-os/base-main` - inherits the whole Universal Blue
       infrastructure (ujust, topgrade, quality defaults).
 - [x] **Fedora version**: F44 (current stable; quickshell exists since F44).
 - [x] **Display manager**: `greetd` (in Fedora) with the default `agreety`
@@ -231,7 +231,7 @@ To-dos:
 > Superseded by the blue-build recipe - kept only as a reference.
 
 ```dockerfile
-FROM ghcr.io/ublue-os/main:44
+FROM ghcr.io/ublue-os/base-main:44
 
 # Enable the COPR (historical: solopasha/hyprland; today arcaneon/arcos)
 COPY etc/yum.repos.d/_copr_solopasha-hyprland.repo /etc/yum.repos.d/
@@ -278,7 +278,7 @@ The project scaffold already exists (forked BlueBuild template, see
 (Phase 2, not yet in the build matrix).
 
 1. ~~Decide base image + Fedora version~~ -> fixed in the scaffold:
-   `ghcr.io/ublue-os/main:44` (changeable in `recipe.yml`)
+   `ghcr.io/ublue-os/base-main:44` (changeable in `recipe.yml`)
 2. Push the COPR packaging repo (`~/copr`) to GitHub, add `COPR_CONFIG`
    (secret) + `COPR_PROJECT` (variable), run the `build-copr` workflow until
    all packages are green
