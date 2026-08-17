@@ -5,10 +5,22 @@ on:
         "00 06 * * *" # build at 06:00 UTC every day
         # (20 minutes after last ublue images start building)
   push:
-    paths-ignore: # don't rebuild if only documentation has changed
-      - "**.md"
+    # only rebuild the image when image-relevant files change - docs,
+    # workflow-only and ISO-config changes don't need a full image build
+    paths:
+      - "recipes/**"
+      - "files/**"
+      - "modules/**"
+      - "cosign.pub"
+      - ".github/workflows/build.yml"
 
   pull_request:
+    paths:
+      - "recipes/**"
+      - "files/**"
+      - "modules/**"
+      - "cosign.pub"
+      - ".github/workflows/build.yml"
   workflow_dispatch: # allow manually triggering builds
 concurrency:
   # only run one build at a time
