@@ -173,20 +173,22 @@ To-dos:
 - [x] Local build: `bluebuild build` (no `rpm-ostree compose image` anymore -
       deprecated)
 - [x] GitHub Actions workflow: daily build, matrix over variants (NVIDIA
-      variant prepared but commented out)
-- [ ] Push to `ghcr.io/...` (repo/org + secrets still missing)
-- [ ] Configure build cache & artifact retention
+      variant prepared but commented out); image is published signed to
+      `ghcr.io/arcaneon/arcos`
+- [x] Push to `ghcr.io/...` (done: `ghcr.io/arcaneon/arcos`, signed)
+- [x] Configure build cache & artifact retention (ISO artifacts: 14 days)
 
 ## 7. ISO generation & installer
 
-- [ ] Use `bootc-image-builder` (biB): generates the bootable installer ISO
+- [x] Use `bootc-image-builder` (biB): generates the bootable installer ISO
       from the OCI image (Anaconda/bootc installer) - Universal Blue does the
-      same nowadays
+      same nowadays. Done via `bluebuild generate-iso`
+      (build-container-installer) in the `build-iso` workflow.
 - [ ] Kernel args for the installer ISO (NVIDIA, Hyprland-relevant flags)
 - [ ] Secure Boot: inherit Fedora's shim/GRUB; if own kernel modules (akmods)
       -> plan signing key handling
 - [ ] ISO test in a VM (QEMU/KVM, GNOME Boxes): install -> reboot ->
-      Hyprland session starts
+      Hyprland session starts (image smoke test first)
 
 ## 8. Signing & updates
 
@@ -194,9 +196,8 @@ To-dos:
       (`SIGNING_SECRET`; `cosign.pub` is published in the repo root)
 - [x] Sign images in CI (signing module; policy per the UB model: publish
       `cosign.pub` in the repo)
-- [ ] User docs: rebase command + key import
-      (`rpm-ostree rebase ostree-unverified-registry:...` -> verified
-      afterwards)
+- [x] User docs: rebase command + key import (README documents the
+      unsigned -> signed rebase flow)
 - [ ] Enable automatic updates (`rpm-ostreed-automatic` or the bootc updater,
       staged updates)
 - [ ] Document the rollback strategy (`rpm-ostree rollback`, GRUB menu)
@@ -215,7 +216,7 @@ To-dos:
 ## 10. QA & tests
 
 - [ ] Smoke test per build: VM boot, login, Hyprland session starts,
-      Caelestia bar appears
+      Caelestia bar appears (`ujust smoke-test` recipe is ready)
 - [ ] Portal test: screen sharing (browser/OBS), screenshot tool
 - [ ] Clipboard, autostart, logout/lock/suspend
 - [ ] Test the NVIDIA variant separately (at least one person with NVIDIA
@@ -288,21 +289,25 @@ The project scaffold already exists (forked BlueBuild template, see
 
 1. ~~Decide base image + Fedora version~~ -> fixed in the scaffold:
    `ghcr.io/ublue-os/base-main:44` (changeable in `recipe.yml`)
-2. Push the COPR packaging repo (`~/copr`) to GitHub, add `COPR_CONFIG`
+2. ~~Push the COPR packaging repo (`~/copr`) to GitHub, add `COPR_CONFIG`
    (secret) + `COPR_PROJECT` (variable), run the `build-copr` workflow until
-   all packages are green
+   all packages are green~~ -> done: all 25 packages green
 3. ~~Create the GitHub repo/org~~ -> done: `github.com/arcaneon/ArcOS`,
    `<org>` placeholder replaced with `arcaneon` (`ghcr.io/arcaneon/arcos`).
    ~~Generate a cosign key pair and store `SIGNING_SECRET` as a GitHub
    secret~~ -> done (`cosign.pub` committed, `SIGNING_SECRET` set)
-4. Trigger the first CI build (workflow `arcos`) - requires step 2 to have
-   finished
-5. Test the image in a VM (rebase onto `ghcr.io/arcaneon/arcos:latest`)
+4. ~~Trigger the first CI build (workflow `arcos`) - requires step 2 to have
+   finished~~ -> done: image builds green, published signed to
+   `ghcr.io/arcaneon/arcos`
+5. Test the image in a VM (rebase onto `ghcr.io/arcaneon/arcos:latest`) -
+   IN PROGRESS (`ujust smoke-test` ready)
 6. ~~Adapt the QuickShell config from Omarchy~~ -> **integrate Caelestia**:
-   packaging (COPR RPMs: quickshell-git, caelestia-shell, caelestia-cli) is
-   prepared; remaining: slim down the toolchain, defaults + fonts, see
-   section 4
-7. ISO via bootc-image-builder, test the installer
+   ~~packaging~~ done (COPR RPMs: quickshell-git, caelestia-shell,
+   caelestia-cli); ~~slim down the toolchain, defaults + fonts~~ done
+   (toolchain: Caelestia-only, shell.json terminal=foot, fonts module);
+   remaining: verify in the running image, see section 4
+7. ISO via bootc-image-builder, test the installer - workflow `build-iso`
+   added (`bluebuild generate-iso`); installer test still open
 8. Phase 2: activate `recipe-nvidia.yml` in the workflow matrix, verify the
    NVIDIA env vars with real hardware
 9. Branding (logos, Plymouth, GRUB) + website

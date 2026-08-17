@@ -61,7 +61,8 @@ from `recipe.yml` (`image-version: 44`).
   entries (including Flatpak apps) as systemd units - no extra daemon (dex)
   needed.
 - `ujust` lists all Arcos helper commands (e.g. `ujust setup-hyprland`,
-  `ujust setup-shell`).
+  `ujust setup-shell`, `ujust smoke-test` - the smoke test checks greetd,
+  the Hyprland session, Caelestia, portals, fonts and keyd).
 - **Caelestia** is the desktop shell (`github.com/caelestia-dots/shell`) -
   it needs `quickshell-git` (not Fedora's package). Caelestia registers its
   actions (launcher, sidebar, lock, session, ...) via the Hyprland
@@ -113,9 +114,12 @@ cosign generate-key-pair
 
 ## ISO
 
-A bootable installer ISO can be generated from the built OCI image with
-`bootc-image-builder` - see the
-[BlueBuild docs](https://blue-build.org/how-to/generate-iso/).
+A bootable installer ISO can be generated from the built OCI image with the
+`build-iso` workflow (Actions -> build-iso -> Run workflow). It runs
+`bluebuild generate-iso` (build-container-installer/bootc-image-builder
+under the hood, see the
+[BlueBuild docs](https://blue-build.org/how-to/generate-iso/)) and attaches
+`arcos.iso` as a build artifact.
 
 ## Local development
 
