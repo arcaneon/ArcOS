@@ -28,6 +28,9 @@ modules:
         # that must have run first.
         - arcaneon/arcos
     install:
+      # Weak dependencies are not installed (wayblue model): this list is
+      # explicit, so nothing sneaks in via Recommends (e.g. uwsm's wofi).
+      install-weak-deps: false
       packages:
         # Hyprland stack (COPR; release line, matching Fedora 44)
         - hyprland
@@ -49,6 +52,11 @@ modules:
         - caelestia-shell
         - caelestia-cli
 
+        # Qt Wayland integration (also recommended by our hyprland package;
+        # explicit here because install-weak-deps is off)
+        - qt6-qtwayland
+        - hyprland-qtutils
+
         # Session/desktop basics. Launcher, notifications, wallpaper, logout
         # and lock UI come from Caelestia - so no wofi/mako/swww/wlogout here.
         # agreety (the fallback greeter) ships in the greetd package on Fedora;
@@ -63,25 +71,32 @@ modules:
         - brightnessctl
         - playerctl
         - pavucontrol
+
+        # Audio stack: not guaranteed in the DE-less base; Caelestia's
+        # visualiser and media controls need pipewire.
+        - pipewire
+        - wireplumber
+        - pipewire-pulseaudio
+
+        # Bluetooth daemon (Caelestia's status bar widget) and XDG user dirs
+        # (~/Pictures etc. - Caelestia reads ~/Pictures/Wallpapers)
+        - bluez
+        - xdg-user-dirs
     remove:
       packages:
         # Firefox ships as a Flatpak
         - firefox
         - firefox-langpacks
-        # weak dependency of our uwsm package (dmenu-like menu for uuctl);
-        # Caelestia replaces it
-        - wofi
 
   - type: systemd
     system:
-      # greetd is the ArcOS display manager; the base image (Silverblue) has
-      # gdm enabled by default - disable it so the two don't fight over VT1.
+      # greetd is the ArcOS display manager. The base image (base-main,
+      # built on Fedora's DE-less base-atomic) ships no display manager,
+      # so greetd simply needs enabling - nothing to disable here.
       enabled:
         - greetd.service
         - arcos-autologin.service
         - keyd.service
-      disabled:
-        - gdm.service
 
   - type: akmods
     # NVIDIA driver as signed akmods (automatically rebuilt on kernel

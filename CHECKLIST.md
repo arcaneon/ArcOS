@@ -30,17 +30,18 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
 
 ## 2. Fundamental decisions
 
-- [x] **Base image**: `ublue-os/base-main` - inherits the whole Universal Blue
-      infrastructure (ujust, topgrade, quality defaults).
+- [x] **Base image**: `ublue-os/base-main` - built on Fedora's DE-less
+      `base-atomic` image (no desktop environment, no display manager) plus
+      the Universal Blue infrastructure (ujust, topgrade, quality defaults).
 - [x] **Fedora version**: F44 (current stable; quickshell exists since F44).
 - [x] **Display manager**: `greetd` (in Fedora) with the default `agreety`
       greeter (ships in the `greetd` package on Fedora). Auto-login of the
       first regular user after boot (LUKS protects the system) via a
       first-boot oneshot (`arcos-autologin.service`): it replaces Fedora's
       stock `/etc/greetd/config.toml` exactly once (sentinel in `/var`) and
-      never touches it afterwards. `gdm` (Silverblue base) is disabled in the
-      image. A Quickshell-based greeter is planned as a Caelestia fork module
-      (Phase 2+).
+      never touches it afterwards. The base image ships no display manager,
+      so `greetd` is simply enabled (systemd module). A Quickshell-based
+      greeter is planned as a Caelestia fork module (Phase 2+).
 - [ ] **Update channels**: `stable` / `latest` / `gts` - define a tag strategy.
 - [x] **Name & branding**: "Fedora" is a protected trademark - the project must
       not carry the name (that's why UB images are called "Aurora", "Bluefin",

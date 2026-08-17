@@ -4,15 +4,17 @@ A Fedora Atomic Desktop with **Hyprland** (Wayland compositor) and
 **Caelestia** (desktop shell based on QuickShell) - modeled after Aurora /
 Universal Blue, built with [BlueBuild](https://blue-build.org).
 
-- **Base:** `ghcr.io/ublue-os/base-main:44` (Fedora 44, brings ujust, Flathub setup and more)
+- **Base:** `ghcr.io/ublue-os/base-main:44` (Fedora 44, built on the
+  DE-less `base-atomic` image; brings ujust, Flathub setup and more - no
+  desktop environment or display manager in the base)
 - **Hyprland:** own COPR `arcaneon/arcos` (full stack: `hyprland`, `hyprland-plugins`, `uwsm`, `hyprlock`, `hypridle`, `hyprpolkitagent` + all libraries; release line 0.56.2, aligned with the official community COPR)
 - **Shell:** own COPR `arcaneon/arcos` (`quickshell-git` + `caelestia-shell`/`caelestia-cli`)
 - **Variants:** `arcos` (today) and `arcos-nvidia` (prepared, Phase 2)
 - **Login:** `greetd` with **auto-login** of the first regular user after
   boot (LUKS already protects the system); a first-boot service replaces
   Fedora's stock `/etc/greetd/config.toml` once and never touches it again.
-  `gdm` (from the Silverblue base) is disabled in the image. A Quickshell-based
-  greeter is planned as a Caelestia fork module.
+  The base image ships no display manager, so `greetd` is simply enabled.
+  A Quickshell-based greeter is planned as a Caelestia fork module.
 - **keyd** (key remapping daemon from our COPR) is installed and enabled, but
   ArcOS ships **no default layout**: each user creates their configs in
   `/etc/keyd/<layout>` themselves (requires sudo).
