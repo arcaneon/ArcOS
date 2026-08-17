@@ -62,7 +62,7 @@ modules:
         # XDG autostart is handled by uwsm (no dex needed).
         - greetd # display manager (auto-login via arcos-autologin)
         - keyd # key remapping daemon (COPR); layouts are user-owned in /etc/keyd/
-        - cutty # default terminal (COPR)
+        - foot # default terminal (Fedora repo; also Caelestia's own default)
         - grim
         - slurp
         - swappy

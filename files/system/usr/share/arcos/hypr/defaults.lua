@@ -54,7 +54,7 @@ hl.bind(mainMod .. " + M",      hl.dsp.global("caelestia:session")) -- logout/po
 hl.bind("Print",                hl.dsp.global("caelestia:screenshot"))
 
 -- Apps and windows
-hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("cutty"))
+hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("foot"))
 hl.bind(mainMod .. " + Q",      hl.dsp.window.close())
 hl.bind(mainMod .. " + V",      hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F",      hl.dsp.exec_cmd("hyprctl dispatch fullscreen"))
