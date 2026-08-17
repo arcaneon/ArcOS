@@ -34,10 +34,13 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
       infrastructure (ujust, topgrade, quality defaults).
 - [x] **Fedora version**: F44 (current stable; quickshell exists since F44).
 - [x] **Display manager**: `greetd` (in Fedora) with the default `agreety`
-      greeter. Auto-login of the first regular user after boot (LUKS protects
-      the system) via a first-boot oneshot (`arcos-autologin.service`,
-      never overwrites `/etc/greetd/config.toml`). A Quickshell-based
-      greeter is planned as a Caelestia fork module (Phase 2+).
+      greeter (ships in the `greetd` package on Fedora). Auto-login of the
+      first regular user after boot (LUKS protects the system) via a
+      first-boot oneshot (`arcos-autologin.service`): it replaces Fedora's
+      stock `/etc/greetd/config.toml` exactly once (sentinel in `/var`) and
+      never touches it afterwards. `gdm` (Silverblue base) is disabled in the
+      image. A Quickshell-based greeter is planned as a Caelestia fork module
+      (Phase 2+).
 - [ ] **Update channels**: `stable` / `latest` / `gts` - define a tag strategy.
 - [x] **Name & branding**: "Fedora" is a protected trademark - the project must
       not carry the name (that's why UB images are called "Aurora", "Bluefin",
@@ -184,9 +187,10 @@ To-dos:
 
 ## 8. Signing & updates
 
-- [ ] Generate a cosign key pair, store the private key as a GitHub secret
-- [ ] Sign images in CI (policy per the UB model: publish `cosign.pub` in the
-      repo)
+- [x] Generate a cosign key pair, store the private key as a GitHub secret
+      (`SIGNING_SECRET`; `cosign.pub` is published in the repo root)
+- [x] Sign images in CI (signing module; policy per the UB model: publish
+      `cosign.pub` in the repo)
 - [ ] User docs: rebase command + key import
       (`rpm-ostree rebase ostree-unverified-registry:...` -> verified
       afterwards)
@@ -286,8 +290,8 @@ The project scaffold already exists (forked BlueBuild template, see
    all packages are green
 3. ~~Create the GitHub repo/org~~ -> done: `github.com/arcaneon/ArcOS`,
    `<org>` placeholder replaced with `arcaneon` (`ghcr.io/arcaneon/arcos`).
-   Open: generate a cosign key pair and store `SIGNING_SECRET` as a
-   GitHub secret
+   ~~Generate a cosign key pair and store `SIGNING_SECRET` as a GitHub
+   secret~~ -> done (`cosign.pub` committed, `SIGNING_SECRET` set)
 4. Trigger the first CI build (workflow `arcos`) - requires step 2 to have
    finished
 5. Test the image in a VM (rebase onto `ghcr.io/arcaneon/arcos:latest`)

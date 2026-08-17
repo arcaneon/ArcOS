@@ -9,8 +9,9 @@ Universal Blue, built with [BlueBuild](https://blue-build.org).
 - **Shell:** own COPR `arcaneon/arcos` (`quickshell-git` + `caelestia-shell`/`caelestia-cli`)
 - **Variants:** `arcos` (today) and `arcos-nvidia` (prepared, Phase 2)
 - **Login:** `greetd` with **auto-login** of the first regular user after
-  boot (LUKS already protects the system); a first-boot service generates
-  `/etc/greetd/config.toml` once and never overwrites it. A Quickshell-based
+  boot (LUKS already protects the system); a first-boot service replaces
+  Fedora's stock `/etc/greetd/config.toml` once and never touches it again.
+  `gdm` (from the Silverblue base) is disabled in the image. A Quickshell-based
   greeter is planned as a Caelestia fork module.
 - **keyd** (key remapping daemon from our COPR) is installed and enabled, but
   ArcOS ships **no default layout**: each user creates their configs in
@@ -54,9 +55,9 @@ from `recipe.yml` (`image-version: 44`).
 - **No first-boot wizard**: yafti is deprecated upstream and would not start
   under Hyprland anyway. Instead: good `/etc/skel` defaults + `ujust` recipes
   (see below) + this documentation.
-- Note about `dex`: Hyprland has no XDG autostart - therefore `dex` is
-  preinstalled and wired into the default Hyprland config via `exec-once`
-  (Flatpak apps with autostart entries etc.).
+- XDG autostart: sessions run under `uwsm`, which starts XDG autostart
+  entries (including Flatpak apps) as systemd units - no extra daemon (dex)
+  needed.
 - `ujust` lists all Arcos helper commands (e.g. `ujust setup-hyprland`,
   `ujust setup-shell`).
 - **Caelestia** is the desktop shell (`github.com/caelestia-dots/shell`) -

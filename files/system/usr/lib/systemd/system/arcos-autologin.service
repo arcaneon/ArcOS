@@ -2,7 +2,10 @@
 Description=Set up ArcOS auto-login (first boot only)
 After=local-fs.target
 Before=greetd.service
-ConditionPathExists=!/etc/greetd/config.toml
+# Sentinel in /var: runs exactly once (first boot after install or rebase).
+# Fedora's greetd package ships a stock /etc/greetd/config.toml, so its
+# presence cannot be used to detect a "fresh" system.
+ConditionPathExists=!/var/lib/arcos/autologin-done
 
 [Service]
 Type=oneshot

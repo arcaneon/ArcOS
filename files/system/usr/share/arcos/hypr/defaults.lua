@@ -26,8 +26,8 @@ hl.env("XCURSOR_SIZE", "24")
 ---- AUTOSTART ----
 ------------------------------------------
 hl.on("hyprland.start", function()
-    -- XDG autostart (Flatpak apps etc.)
-    hl.exec_cmd("dex --autostart --environment")
+    -- XDG autostart (Flatpak apps etc.) is handled by uwsm via systemd,
+    -- so only session services are started here.
     -- Polkit authentication agent (graphical password prompts)
     hl.exec_cmd("hyprpolkitagent")
     -- Clipboard history

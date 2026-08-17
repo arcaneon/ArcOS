@@ -50,16 +50,15 @@ modules:
 
         # Session/desktop basics. Launcher, notifications, wallpaper, logout
         # and lock UI come from Caelestia - so no wofi/mako/swww/wlogout here.
+        # agreety (the fallback greeter) ships in the greetd package on Fedora;
+        # XDG autostart is handled by uwsm (no dex needed).
         - greetd # display manager (auto-login via arcos-autologin)
         - keyd # key remapping daemon (COPR); layouts are user-owned in /etc/keyd/
-        - greetd-greeter # agreety (fallback login if auto-login is disabled)
-        - dex-autostart # XDG autostart under Hyprland (Flatpak apps etc.)
         - kitty
         - grim
         - slurp
         - swappy
         - cliphist
-        - wl-clipboard # wl-paste used by the cliphist watchers
         - brightnessctl
         - playerctl
         - pavucontrol
@@ -68,6 +67,20 @@ modules:
         # Firefox ships as a Flatpak
         - firefox
         - firefox-langpacks
+        # weak dependency of our uwsm package (dmenu-like menu for uuctl);
+        # Caelestia replaces it
+        - wofi
+
+  - type: systemd
+    system:
+      # greetd is the ArcOS display manager; the base image (Silverblue) has
+      # gdm enabled by default - disable it so the two don't fight over VT1.
+      enabled:
+        - greetd.service
+        - arcos-autologin.service
+        - keyd.service
+      disabled:
+        - gdm.service
 
   - type: default-flatpaks
     configurations:
@@ -96,6 +109,8 @@ modules:
   # upstream (Universal Blue); it also does not start automatically under
   # Hyprland (no XDG autostart). The first-boot experience comes from
   # /etc/skel defaults, ujust recipes and documentation instead.
+  # (Note: the base image ships GNOME/gdm - gdm is disabled via the systemd
+  # module above; removing the GNOME stack entirely is a later task.)
   # If wanted later: add the yafti module here and put the configuration in
   # files/system/usr/share/ublue-os/firstboot/yafti.yml.
 
