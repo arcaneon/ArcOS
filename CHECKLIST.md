@@ -16,9 +16,9 @@ Universal Blue / Aurora - but with **Hyprland** as the Wayland compositor and
 | Package | In Fedora repos? | Source |
 |---|---|---|
 | `quickshell` | ✅ since Fedora 44 | official repos (replaced by our `quickshell-git` COPR build) |
-| `hyprland` (compositor) | ❌ | our COPR `arcaneon/arcos` (`hyprland-git`) |
+| `hyprland` (compositor) | ❌ | our COPR `arcaneon/arcos` (`hyprland`, release 0.56.2) |
 | `hyprutils`, `hyprgraphics`, `hyprcursor`, `hyprland-protocols`, `hyprwayland-scanner` | partly (older versions) | our COPR `arcaneon/arcos` (versions required by `hyprland-git`) |
-| `xdg-desktop-portal-hyprland` | ✅ | official repos or our COPR `arcaneon/arcos` (1:1.3.11) |
+| `xdg-desktop-portal-hyprland` | ✅ | official repos or our COPR `arcaneon/arcos` (1:1.4.1) |
 | `uwsm`, `hyprpolkitagent`, `hyprlock`, `hypridle`, Hyprland plugins | ❌ | our COPR `arcaneon/arcos` |
 | `aquamarine`, `glaze` (hyprland build deps) | ❌ | our COPR `arcaneon/arcos` |
 
@@ -52,7 +52,8 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
 
 - [x] Enable the COPR `arcaneon/arcos` in the recipe (blue-build handles the
       `.repo` file + GPG key)
-- [x] Install `hyprland-git` (+ `hyprland-plugins-git`)
+- [x] Install `hyprland` (+ `hyprland-plugins`) - release line 0.56.2, aligned
+      with the official community COPR (LionHeartP)
 - [x] `xdg-desktop-portal-hyprland` - required for screen sharing/OBS/portals
 - [ ] `hyprland-share-picker` - included in the portal since xdph 1.4; only
       enable if needed
@@ -62,13 +63,16 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
 - [x] Tools: `grim` + `slurp` (official repos), `swappy`, `cliphist`, `swww`,
       `wlogout`, launcher (`wofi`), notifications (`mako`), `hyprlock` +
       `hypridle`
-- [ ] Note: with the Caelestia integration (section 4), wofi, mako,
-      hyprlock/hypridle and swww will be removed from the stack again -
-      Caelestia ships launcher, notifications, lock/idle and wallpaper.
+- [x] Toolchain slimmed down: wofi, mako, swww and wlogout removed (Caelestia
+      ships launcher, notifications, wallpaper and logout UI). hyprlock and
+      hypridle are KEPT for now as a fallback lock/idle - remove once
+      Caelestia's lock and idle handling is verified in the running image.
 - [x] Terminal + base apps: `kitty`, `brightnessctl`, `playerctl`, `pavucontrol`
       (file manager still open)
-- [x] **Config defaults**: Hyprland config under `/etc/skel/.config/hypr/`;
-      desktop shell = Caelestia (section 4)
+- [x] **Config defaults (Lua)**: image-owned defaults in
+      `/usr/share/arcos/hypr/defaults.lua`, user bootstrap
+      `/etc/skel/.config/hypr/hyprland.lua` (copied once), user overrides in
+      `~/.config/hypr/user.lua` (never overwritten). Desktop shell = Caelestia.
 
 ## 4. Desktop shell: Caelestia (based on QuickShell)
 
@@ -99,11 +103,13 @@ To-dos:
       caelestia-cli, python-materialyoucolor plus the full Hyprland stack and
       uploads them to COPR via `copr-cli`). Our `quickshell-git` RPM replaces
       Fedora's `quickshell` (Epoch 1, Provides/Obsoletes).
-- [ ] **Slim down the toolchain** (after a successful PoC): remove wofi, mako,
-      hyprlock, hypridle, swww; replace grim/slurp with the built-in picker;
-      keep `swappy` (used by Caelestia).
-- [ ] Autostart: `exec-once = caelestia shell -d`; replace the Hyprland
-      keybinds with the global shortcuts config from `caelestia-dots/caelestia`
+- [x] **Toolchain slimmed down**: wofi/mako/swww/wlogout removed;
+      hyprlock/hypridle kept as fallback (see section 3); grim/slurp stay
+      (required by the portal, Caelestia's picker uses them).
+- [x] Autostart: `caelestia shell -d` in the Lua defaults; keybinds dispatch
+      to Caelestia via the Hyprland global-shortcuts portal
+      (`caelestia:launcher` etc., verified against Hyprland 0.56.2 and the
+      `caelestia-dots/caelestia` reference config).
 - [ ] Defaults: minimal `shell.json` as a skeleton (terminal=kitty, wallpaper
       directory), fonts via the fonts module
 - [ ] GPL-3.0: license text + attribution in README/About, check assets
@@ -142,8 +148,11 @@ To-dos:
         equivalent would be a QuickShell welcome widget (later).
 - [ ] Branding: `/usr/lib/os-release` (`NAME`, `PRETTY_NAME`, `VERSION`,
       `VARIANT_ID`), GRUB theme, Plymouth, wallpaper, fonts (e.g. Inter)
-- [ ] Default skeletons: Hyprland, Caelestia, terminal configs via `/etc/skel`
-      (Hyprland skeleton exists)
+- [x] Hyprland skeleton via `/etc/skel` (Lua bootstrap + user.lua template);
+      Caelestia defaults ship in `/etc/xdg/quickshell/caelestia/` (XDG
+      layering). Config-update safety contract: image replaces only `/usr`,
+      never `$HOME`.
+- [ ] Terminal config skeleton (kitty) still open
 - [ ] dconf/GSettings defaults, default browser, MIME associations
 
 ## 6. Build pipeline

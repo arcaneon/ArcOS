@@ -1,0 +1,15 @@
+-- ArcOS user overrides.
+-- This file is yours: ArcOS never creates or overwrites it after the first
+-- login. Everything you write here overrides the defaults from
+-- /usr/share/arcos/hypr/defaults.lua (extra binds, other monitors, your
+-- keyboard layout, ...).
+
+-- Examples:
+--
+-- hl.monitor({ output = "DP-1", mode = "1920x1080@144", position = "auto", scale = 1 })
+--
+-- hl.config({
+--     input = { kb_layout = "us" },
+-- })
+--
+-- hl.bind("SUPER + D", hl.dsp.exec_cmd("firefox"))

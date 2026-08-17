@@ -5,7 +5,6 @@ name: arcos
 description: Fedora Atomic Desktop with Hyprland + Caelestia
 
 # Base: Universal Blue "main" (brings ujust, Flathub setup and quality defaults)
-# Fedora 44 is the first release with quickshell in the official repos
 base-image: ghcr.io/ublue-os/main
 image-version: 44
 
@@ -21,24 +20,25 @@ modules:
     repos:
       copr:
         # Own COPR (~/copr, github.com/arcaneon/copr): full Hyprland stack
-        # (hyprland-git, hyprland-plugins-git, uwsm, hyprlock, hypridle,
+        # (hyprland, hyprland-plugins, uwsm, hyprlock, hypridle,
         # hyprpolkitagent + all libraries) plus quickshell-git and caelestia-*.
         # Packages are built by the "build-copr" workflow of the copr repo -
         # that must have run first.
         - arcaneon/arcos
     install:
       packages:
-        # Hyprland stack (COPR; -git variants, matching Fedora 44)
-        - hyprland-git
-        - hyprland-plugins-git
+        # Hyprland stack (COPR; release line, matching Fedora 44)
+        - hyprland
+        - hyprland-plugins
         - uwsm
+        # hyprlock/hypridle: kept as a fallback lock/idle until Caelestia's
+        # lock and idle handling is verified in the image (then remove).
         - hyprlock
         - hypridle
         - hyprpolkitagent
         # - hyprland-share-picker # included in the portal since xdg-desktop-portal-hyprland 1.4
-        #                          - only enable if needed
 
-        # Portals (from the Fedora repos)
+        # Portals (from our COPR, version matching hyprland)
         - xdg-desktop-portal-hyprland
 
         # Caelestia stack (COPR): quickshell-git replaces Fedora's quickshell
@@ -48,17 +48,15 @@ modules:
         - caelestia-shell
         - caelestia-cli
 
-        # Session/desktop basics
+        # Session/desktop basics. Launcher, notifications, wallpaper, logout
+        # and lock UI come from Caelestia - so no wofi/mako/swww/wlogout here.
         - dex-autostart # XDG autostart under Hyprland (Flatpak apps etc.)
         - kitty
-        - mako
-        - wofi
-        - wlogout
-        - swww
         - grim
         - slurp
         - swappy
         - cliphist
+        - wl-clipboard # wl-paste used by the cliphist watchers
         - brightnessctl
         - playerctl
         - pavucontrol
@@ -77,6 +75,15 @@ modules:
           - org.gnome.Loupe
       - scope: user # set up the Flathub user remote, no user packages
 
+  - type: fonts
+    fonts:
+      nerd-fonts:
+        - CaskaydiaCove
+      google-fonts:
+        - Rubik
+        # TODO: "Material Symbols Rounded" - check the exact google/fonts
+        # name before enabling (build fails on unknown font names).
+
   - type: justfiles
     validate: true
     include:
@@ -92,7 +99,7 @@ modules:
   - type: os-release
     properties:
       ID: arcos
-      NAME: Arcos
-      PRETTY_NAME: Arcos
+      NAME: ArcOS
+      PRETTY_NAME: ArcOS
 
   - type: signing

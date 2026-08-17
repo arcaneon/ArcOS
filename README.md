@@ -1,11 +1,11 @@
-# Arcos
+# ArcOS
 
 A Fedora Atomic Desktop with **Hyprland** (Wayland compositor) and
 **Caelestia** (desktop shell based on QuickShell) - modeled after Aurora /
 Universal Blue, built with [BlueBuild](https://blue-build.org).
 
 - **Base:** `ghcr.io/ublue-os/main:44` (Fedora 44, brings ujust, Flathub setup and more)
-- **Hyprland:** own COPR `arcaneon/arcos` (full stack: `hyprland-git`, `hyprland-plugins-git`, `uwsm`, `hyprlock`, `hypridle`, `hyprpolkitagent` + all libraries)
+- **Hyprland:** own COPR `arcaneon/arcos` (full stack: `hyprland`, `hyprland-plugins`, `uwsm`, `hyprlock`, `hypridle`, `hyprpolkitagent` + all libraries; release line 0.56.2, aligned with the official community COPR)
 - **Shell:** own COPR `arcaneon/arcos` (`quickshell-git` + `caelestia-shell`/`caelestia-cli`)
 - **Variants:** `arcos` (today) and `arcos-nvidia` (prepared, Phase 2)
 
@@ -52,11 +52,35 @@ from `recipe.yml` (`image-version: 44`).
   (Flatpak apps with autostart entries etc.).
 - `ujust` lists all Arcos helper commands (e.g. `ujust setup-hyprland`,
   `ujust setup-shell`).
-- The default Hyprland config lives as a skeleton at
-  `files/system/etc/skel/.config/hypr/hyprland.conf`. **Caelestia** is the
-  intended desktop shell (`github.com/caelestia-dots/shell`) - the
-  integration is in progress, details and plan in `CHECKLIST.md` section 4
-  (important: Caelestia needs `quickshell-git`, not the Fedora package).
+- **Caelestia** is the desktop shell (`github.com/caelestia-dots/shell`) -
+  it needs `quickshell-git` (not Fedora's package). Caelestia registers its
+  actions (launcher, sidebar, lock, session, ...) via the Hyprland
+  global-shortcuts portal; the Hyprland defaults bind keys to them.
+
+## Configuration: defaults vs. user overrides
+
+ArcOS follows the Universal Blue model: **the image owns the defaults, the
+user owns their home directory.**
+
+- **Hyprland** (Lua config, from 0.56):
+  - Defaults: `files/system/usr/share/arcos/hypr/defaults.lua` (image-owned,
+    updated with every image update).
+  - Entry point: `/etc/skel/.config/hypr/hyprland.lua` - copied into a new
+    user's home **once** at first login; it loads the image defaults and an
+    optional `~/.config/hypr/user.lua`.
+  - User overrides: `~/.config/hypr/user.lua` - ArcOS **never creates,
+    changes or removes** this file. Defaults updates therefore never
+    overwrite user configuration.
+- **Caelestia** (XDG layering):
+  - Defaults: `/etc/xdg/quickshell/caelestia/` (shipped by `caelestia-shell`).
+  - User overrides: `~/.config/quickshell/caelestia/` - wins automatically
+    via `XDG_CONFIG_DIRS` (no copying, no overwrite risk).
+- `ujust setup-hyprland` recreates the entry-point files if missing
+  (`cp -n` - never overwrites).
+
+The contract: **an ArcOS update may replace anything under `/usr` (and the
+`/etc` files shipped by the image), but never anything under `$HOME`.**
+
 
 ## NVIDIA variant (Phase 2)
 
