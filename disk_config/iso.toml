@@ -1,8 +1,23 @@
 # bootc-image-builder config for the ArcOS installer ISO.
-# Reference: ublue-os/image-template (disk_config/). No kickstart and no
-# disabled Anaconda modules on purpose - the installer keeps the full
-# experience (storage incl. LUKS, user creation, timezone), because ArcOS
-# auto-logs in the first regular user on first boot.
+#
+# The anaconda-iso type is unattended BY DEFAULT (installs to the first disk,
+# creates no user). A minimal custom kickstart makes Anaconda fully
+# interactive: storage (incl. LUKS encryption, LVM, btrfs), user creation,
+# root password, network, language and timezone spokes - the classic Fedora
+# installer. biB adds the `ostreecontainer` payload command automatically.
+
+[customizations.installer.kickstart]
+contents = """
+graphical
+"""
+
+# Localization and Timezone are not enabled by default - enable them so the
+# installer shows the language picker and timezone selection.
+[customizations.installer.modules]
+enable = [
+  "org.fedoraproject.Anaconda.Modules.Localization",
+  "org.fedoraproject.Anaconda.Modules.Timezone",
+]
 
 [[customizations.filesystem]]
 mountpoint = "/"

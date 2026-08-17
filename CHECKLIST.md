@@ -189,11 +189,10 @@ To-dos:
       from the OCI image (Anaconda/bootc installer) - Universal Blue does the
       same nowadays. Done via the `osbuild/bootc-image-builder-action` in the
       `build-iso` workflow (config: `disk_config/iso.toml`).
-- [ ] Installer UX: `anaconda-iso` installs **unattended** to the first disk
-      (by design) and creates no user - user creation happens on first boot
-      (`arcos-firstboot.service`). TODO before real-hardware releases: make
-      the disk selection interactive (custom kickstart) so the installer
-      never silently wipes a disk.
+- [ ] Installer UX: `anaconda-iso` is unattended by default - the
+      `disk_config/iso.toml` kickstart makes it fully interactive (storage
+      with LUKS, user creation, language, timezone). Prepared, needs a VM
+      test pass.
 - [ ] Kernel args for the installer ISO (NVIDIA, Hyprland-relevant flags)
 - [ ] Secure Boot: inherit Fedora's shim/GRUB; if own kernel modules (akmods)
       -> plan signing key handling

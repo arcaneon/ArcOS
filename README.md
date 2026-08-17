@@ -57,12 +57,12 @@ from `recipe.yml` (`image-version: 44`).
 - **No first-boot wizard**: yafti is deprecated upstream and would not start
   under Hyprland anyway. Instead: good `/etc/skel` defaults + `ujust` recipes
   (see below) + this documentation.
-- **User creation**: the installer is unattended by design
-  (bootc-image-builder's `anaconda-iso` installs to the first disk without
-  prompts and creates no user), so the first regular user is created
-  **interactively on first boot** by `arcos-firstboot.service`
-  (systemd-firstboot + wheel for sudo) before greetd starts. If the prompt
-  is cancelled, it retries on the next boot.
+- **User creation**: the ArcOS installer ISO runs the full interactive
+  Anaconda (storage incl. encryption, user creation, root password). On top
+  of that, `arcos-firstboot.service` creates the first regular user
+  interactively on first boot when none exists (systemd-firstboot + wheel
+  for sudo) - covering unattended installs, rebases and qcow2 deployments.
+  If the prompt is cancelled, it retries on the next boot.
 - XDG autostart: sessions run under `uwsm`, which starts XDG autostart
   entries (including Flatpak apps) as systemd units - no extra daemon (dex)
   needed.
