@@ -109,7 +109,10 @@ modules:
   - type: fonts
     fonts:
       nerd-fonts:
-        - CaskaydiaCove
+        # Caelestia's default font family is "CaskaydiaCove NF" - since
+        # nerd-fonts v3.3 it ships inside the CascadiaCode archive (the
+        # standalone CaskaydiaCove asset no longer exists upstream).
+        - CascadiaCode
       google-fonts:
         - Rubik
         # TODO: "Material Symbols Rounded" - check the exact google/fonts
