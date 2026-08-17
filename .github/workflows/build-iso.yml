@@ -60,7 +60,7 @@ jobs:
           additional-args: --use-librepo=True
 
       - name: Upload ISO artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: arcos-installer-iso
           path: ${{ steps.build.outputs.output-directory }}
