@@ -63,7 +63,7 @@ modules:
         # XDG autostart is handled by uwsm (no dex needed).
         - greetd # display manager (auto-login via arcos-autologin)
         - keyd # key remapping daemon (COPR); layouts are user-owned in /etc/keyd/
-        - kitty
+        - cutty # default terminal (COPR)
         - grim
         - slurp
         - swappy

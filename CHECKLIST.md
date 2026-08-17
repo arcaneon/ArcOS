@@ -73,8 +73,8 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
       ships launcher, notifications, wallpaper and logout UI). hyprlock and
       hypridle are KEPT for now as a fallback lock/idle - remove once
       Caelestia's lock and idle handling is verified in the running image.
-- [x] Terminal + base apps: `kitty`, `brightnessctl`, `playerctl`, `pavucontrol`
-      (file manager still open)
+- [x] Terminal + base apps: `cutty` (default terminal, own COPR),
+      `brightnessctl`, `playerctl`, `pavucontrol` (file manager still open)
 - [x] `keyd` (own COPR) installed + enabled; **no default layout** - users
       create `/etc/keyd/<layout>` themselves
 - [x] **Config defaults (Lua)**: image-owned defaults in
@@ -118,8 +118,9 @@ To-dos:
       to Caelestia via the Hyprland global-shortcuts portal
       (`caelestia:launcher` etc., verified against Hyprland 0.56.2 and the
       `caelestia-dots/caelestia` reference config).
-- [ ] Defaults: minimal `shell.json` as a skeleton (terminal=kitty, wallpaper
-      directory), fonts via the fonts module
+- [x] Defaults: minimal `shell.json` skeleton (terminal=cutty) in
+      `/etc/skel/.config/caelestia/`; wallpaper directory + fonts via the
+      fonts module
 - [ ] GPL-3.0: license text + attribution in README/About, check assets
 - [ ] Fallback: the session must remain usable without Caelestia
       (Hyprland + terminal)
@@ -160,7 +161,7 @@ To-dos:
       Caelestia defaults ship in `/etc/xdg/quickshell/caelestia/` (XDG
       layering). Config-update safety contract: image replaces only `/usr`,
       never `$HOME`.
-- [ ] Terminal config skeleton (kitty) still open
+- [ ] Terminal config skeleton (cutty) still open
 - [ ] dconf/GSettings defaults, default browser, MIME associations
 
 ## 6. Build pipeline
