@@ -39,9 +39,12 @@ for Fedora 44 in the `-git` variants) into the packaging repo `~/copr`.
       first regular user after boot (LUKS protects the system) via a
       first-boot oneshot (`arcos-autologin.service`): it replaces Fedora's
       stock `/etc/greetd/config.toml` exactly once (sentinel in `/var`) and
-      never touches it afterwards. The base image ships no display manager,
-      so `greetd` is simply enabled (systemd module). A Quickshell-based
-      greeter is planned as a Caelestia fork module (Phase 2+).
+      never touches it afterwards. Before that, `arcos-firstboot.service`
+      creates the first regular user interactively (systemd-firstboot +
+      wheel) when none exists - the unattended Anaconda installer creates
+      no user. The base image ships no display manager, so `greetd` is
+      simply enabled (systemd module). A Quickshell-based greeter is planned
+      as a Caelestia fork module (Phase 2+).
 - [ ] **Update channels**: `stable` / `latest` / `gts` - define a tag strategy.
 - [x] **Name & branding**: "Fedora" is a protected trademark - the project must
       not carry the name (that's why UB images are called "Aurora", "Bluefin",
@@ -186,6 +189,11 @@ To-dos:
       from the OCI image (Anaconda/bootc installer) - Universal Blue does the
       same nowadays. Done via the `osbuild/bootc-image-builder-action` in the
       `build-iso` workflow (config: `disk_config/iso.toml`).
+- [ ] Installer UX: `anaconda-iso` installs **unattended** to the first disk
+      (by design) and creates no user - user creation happens on first boot
+      (`arcos-firstboot.service`). TODO before real-hardware releases: make
+      the disk selection interactive (custom kickstart) so the installer
+      never silently wipes a disk.
 - [ ] Kernel args for the installer ISO (NVIDIA, Hyprland-relevant flags)
 - [ ] Secure Boot: inherit Fedora's shim/GRUB; if own kernel modules (akmods)
       -> plan signing key handling

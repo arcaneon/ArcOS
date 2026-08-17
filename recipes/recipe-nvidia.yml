@@ -95,6 +95,7 @@ modules:
       # so greetd simply needs enabling - nothing to disable here.
       enabled:
         - greetd.service
+        - arcos-firstboot.service
         - arcos-autologin.service
         - keyd.service
 

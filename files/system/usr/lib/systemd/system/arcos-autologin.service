@@ -1,6 +1,6 @@
 [Unit]
 Description=Set up ArcOS auto-login (first boot only)
-After=local-fs.target
+After=local-fs.target arcos-firstboot.service
 Before=greetd.service
 # Sentinel in /var: runs exactly once (first boot after install or rebase).
 # Fedora's greetd package ships a stock /etc/greetd/config.toml, so its

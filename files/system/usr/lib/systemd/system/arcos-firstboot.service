@@ -1,0 +1,16 @@
+[Unit]
+Description=ArcOS first-boot setup (user creation)
+After=local-fs.target
+Before=arcos-autologin.service greetd.service
+# Sentinel in /var: runs exactly once (first boot after install).
+ConditionPathExists=!/var/lib/arcos/firstboot-done
+
+[Service]
+Type=oneshot
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+ExecStart=/usr/lib/arcos/firstboot.sh
+
+[Install]
+WantedBy=multi-user.target
