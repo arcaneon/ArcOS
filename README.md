@@ -130,3 +130,12 @@ bluebuild build recipes/recipe.yml
 
 > Note: the build downloads the base image and packages from the network
 > (ghcr.io, COPR, Fedora repos) and takes a while on the first run.
+
+## Roadmap
+
+- **Digest-gated daily builds**: a pre-job that compares the digest of
+  `base-main:44` (and the COPR state) with the last build and skips the
+  image build when nothing changed - see ublue-os/main's
+  `check-build-required` job in `reusable-build.yml`.
+- NVIDIA variant (Phase 2), branding (Plymouth/GRUB), Quickshell-based
+  greeter (Caelestia fork module).

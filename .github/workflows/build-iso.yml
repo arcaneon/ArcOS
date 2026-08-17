@@ -54,6 +54,9 @@ jobs:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
           chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
           types: anaconda-iso
+          # Our image does not declare a default filesystem type, so
+          # bootc-image-builder needs it explicitly (Fedora Atomic default).
+          rootfs: btrfs
           additional-args: --use-librepo=True
 
       - name: Upload ISO artifact
