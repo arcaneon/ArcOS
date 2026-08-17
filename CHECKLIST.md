@@ -182,8 +182,8 @@ To-dos:
 
 - [x] Use `bootc-image-builder` (biB): generates the bootable installer ISO
       from the OCI image (Anaconda/bootc installer) - Universal Blue does the
-      same nowadays. Done via `bluebuild generate-iso`
-      (build-container-installer) in the `build-iso` workflow.
+      same nowadays. Done via the `osbuild/bootc-image-builder-action` in the
+      `build-iso` workflow (config: `disk_config/iso.toml`).
 - [ ] Kernel args for the installer ISO (NVIDIA, Hyprland-relevant flags)
 - [ ] Secure Boot: inherit Fedora's shim/GRUB; if own kernel modules (akmods)
       -> plan signing key handling

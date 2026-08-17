@@ -116,10 +116,10 @@ cosign generate-key-pair
 
 A bootable installer ISO can be generated from the built OCI image with the
 `build-iso` workflow (Actions -> build-iso -> Run workflow). It runs
-`bluebuild generate-iso` (build-container-installer/bootc-image-builder
-under the hood, see the
-[BlueBuild docs](https://blue-build.org/how-to/generate-iso/)) and attaches
-`arcos.iso` as a build artifact.
+`bootc-image-builder` via the official
+[osbuild/bootc-image-builder-action](https://github.com/osbuild/bootc-image-builder-action)
+with `disk_config/iso.toml` (reference: ublue-os/image-template) and attaches
+the ISO + checksum as a build artifact.
 
 ## Local development
 

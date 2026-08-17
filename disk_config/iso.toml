@@ -1,0 +1,9 @@
+# bootc-image-builder config for the ArcOS installer ISO.
+# Reference: ublue-os/image-template (disk_config/). No kickstart and no
+# disabled Anaconda modules on purpose - the installer keeps the full
+# experience (storage incl. LUKS, user creation, timezone), because ArcOS
+# auto-logs in the first regular user on first boot.
+
+[[customizations.filesystem]]
+mountpoint = "/"
+minsize = "20 GiB"

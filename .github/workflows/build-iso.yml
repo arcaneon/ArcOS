@@ -6,31 +6,54 @@ on:
     # Later: trigger automatically after a successful image build
     # (workflow_run) or on release tags.
 
-jobs:
-  iso:
-    name: Build installer ISO
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - name: Free up disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup
-          df -h
+env:
+  IMAGE_REGISTRY: ghcr.io/arcaneon
+  IMAGE_NAME: arcos
+  DEFAULT_TAG: latest
+  BIB_IMAGE: quay.io/centos-bootc/bootc-image-builder:latest
 
-      # bluebuild generate-iso uses JasonN3's build-container-installer
-      # (bootc-image-builder under the hood) and needs a privileged container.
-      - name: Generate ISO
+jobs:
+  build:
+    name: Build installer ISO
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    steps:
+      - name: Prepare environment
         run: |
-          docker run --rm --privileged \
-            --entrypoint bluebuild \
-            -v "${{ github.workspace }}":/repo/workdir \
-            ghcr.io/blue-build/cli:latest-installer \
-            generate-iso --iso-name arcos.iso image ghcr.io/arcaneon/arcos:latest
-          ls -lh arcos.iso
+          echo "USER_UID=$(id -u)" >> "${GITHUB_ENV}"
+          echo "USER_GID=$(id -g)" >> "${GITHUB_ENV}"
+
+      - name: Maximize build space
+        uses: ublue-os/remove-unwanted-software@cc0becac701cf642c8f0a6613bbdaf5dc36b259e # v9
+        with:
+          remove-codeql: true
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Reference: ublue-os/image-template (build-disk.yml). The action runs
+      # bootc-image-builder in a container; chown makes the output readable
+      # for the runner user.
+      - name: Build installer ISO
+        id: build
+        uses: osbuild/bootc-image-builder-action@8661cd3832544ad68c12dcde8681b13ab0f56a8d # main
+        with:
+          builder-image: ${{ env.BIB_IMAGE }}
+          config-file: ./disk_config/iso.toml
+          image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
+          chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
+          types: anaconda-iso
+          additional-args: --use-librepo=True
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
           name: arcos-installer-iso
-          path: arcos.iso
+          path: ${{ steps.build.outputs.output-directory }}
+          if-no-files-found: error
           retention-days: 14
+          compression-level: 0
+          overwrite: true
