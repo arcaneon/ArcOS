@@ -1,0 +1,6 @@
+# bootc-image-builder config for qcow2/raw disk images.
+# The root filesystem must match /usr/lib/bootc/install/00-arcos.toml.
+[[customizations.filesystem]]
+mountpoint = "/"
+fstype = "ext4"
+minsize = "40 GiB"

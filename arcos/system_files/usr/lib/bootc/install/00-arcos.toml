@@ -1,0 +1,3 @@
+# ArcOS installs onto ext4 (on LUKS for real installs). Never btrfs.
+[install.filesystem.root]
+type = "ext4"

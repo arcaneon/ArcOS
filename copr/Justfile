@@ -1,0 +1,21 @@
+# ArcOS's RPM packages: <name>/<name>.spec, build order in packages.txt.
+
+[private]
+default:
+    @just --list
+
+# Build RPMs into output/rpms, the local repo `just arcos::build` uses (all, or the named packages)
+rpms *pkgs:
+    scripts/build-rpms.sh {{ pkgs }}
+
+# Make the SRPMs that CI would submit to COPR (output/srpms), without submitting
+srpms *pkgs:
+    scripts/copr-submit.sh --dry-run {{ pkgs }}
+
+# Build packages in the arcaneon/arcos COPR, as CI does (needs ~/.config/copr)
+publish *pkgs:
+    scripts/copr-submit.sh {{ pkgs }}
+
+# Remove build outputs (keeps output/sources, the download cache)
+clean:
+    rm -rf output/rpms output/srpms

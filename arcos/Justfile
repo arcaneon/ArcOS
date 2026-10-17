@@ -1,0 +1,79 @@
+# Image variants: arcos (ghcr.io/ublue-os/base-main) and arcos-nvidia (base-nvidia).
+variant := "arcos-nvidia"
+
+# Registry the installed system updates from (`bootc upgrade`).
+registry := "ghcr.io/arcaneon"
+bib_image := "quay.io/centos-bootc/bootc-image-builder:latest"
+
+[private]
+default:
+    @just --list
+
+# Build an image variant from the local RPM repo (`just copr::rpms`); `bootc container lint` runs last
+build variant=variant:
+    podman build --pull=newer --build-context rpms=../copr/output/rpms \
+        --build-arg ARCOS_REPO=local \
+        --build-arg VARIANT={{ variant }} \
+        --build-arg BASE_IMAGE=$(scripts/base-image.sh {{ variant }}) \
+        --tag localhost/{{ variant }}:latest .
+
+# Build the graphical installer ISO (needs sudo: bootc-image-builder runs in rootful podman)
+iso variant=variant:
+    #!/usr/bin/bash
+    set -euo pipefail
+    out=output/iso/{{ variant }}
+    mkdir -p "${out}"
+    # The installed system tracks the registry image, so `bootc upgrade` works once it's published.
+    sed 's|@TARGET_IMAGE@|{{ registry }}/{{ variant }}:latest|' disk_config/iso.toml > "${out}/config.toml"
+    # One sudo call for everything, so the build doesn't stop at a second password prompt.
+    sudo bash -euo pipefail -c '
+        podman image scp "$1@localhost::localhost/{{ variant }}:latest" root@localhost::
+        podman run --rm -it --privileged --pull=newer --net=host \
+            --security-opt label=type:unconfined_t \
+            -v "$2/config.toml:/config.toml:ro" \
+            -v "$2:/output" \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            {{ bib_image }} --type anaconda-iso --use-librepo=True --rootfs ext4 \
+            localhost/{{ variant }}:latest
+        chown -R "$3" "$2"
+    ' iso "${UID}" "${PWD}/${out}" "${USER}:"
+    ls -lh "${out}"/bootiso/*.iso
+
+# Install an image variant onto a fresh qcow2 disk with bootc (rootless, via bcvk)
+vm-disk variant=variant:
+    mkdir -p output/vm
+    rm -f output/vm/arcos.qcow2 output/vm/OVMF_VARS.fd
+    bcvk to-disk --format qcow2 --disk-size 40G localhost/{{ variant }}:latest output/vm/arcos.qcow2
+
+# Boot the VM disk headless (UEFI, virgl). SSH: `just vm-ssh`; screenshots: `just vm-screenshot`
+run-vm:
+    scripts/run-vm.sh output/vm/arcos.qcow2
+
+# Boot the installer ISO in a VM with an empty 60G disk (output/vm/install.qcow2)
+run-installer-vm variant=variant:
+    rm -f output/vm/install.qcow2 output/vm/OVMF_VARS.fd
+    scripts/run-vm.sh output/vm/install.qcow2 output/iso/{{ variant }}/bootiso/install.iso
+
+# Run a command in the VM as root
+vm-ssh *cmd:
+    ssh -i output/vm/id_ed25519 -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@127.0.0.1 {{ quote(cmd) }}
+
+# Save the VM screen as a PNG (over VNC, which also works for virgl scanouts)
+vm-screenshot file="output/vm/screen.png":
+    python3 -I scripts/vnc-screenshot.py 127.0.0.1:5901 {{ file }}
+
+# Press a key combination in the VM, e.g. `just vm-key meta_l ret`
+vm-key +keys:
+    python3 -I scripts/qmp.py output/vm/qmp.sock send-key {{ keys }}
+
+# Type text in the VM (lowercase letters, digits, space, - . /)
+vm-type text:
+    python3 -I scripts/qmp.py output/vm/qmp.sock type {{ quote(text) }}
+
+# Click at a pixel position on the VM's 1920x1080 screen
+vm-click x y:
+    python3 -I scripts/qmp.py output/vm/qmp.sock click {{ x }} {{ y }} 1920 1080
+
+# Remove build outputs (the ISO and VM disks)
+clean:
+    rm -rf output/

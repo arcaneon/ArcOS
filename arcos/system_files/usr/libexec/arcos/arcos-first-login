@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+# Runs at every Hyprland start (from /etc/xdg/hypr/hyprland.lua). On a user's first
+# session it applies ArcOS's look through Caelestia: the `arcos` colour scheme (grayscale
+# with neon lime and purple accents) for the shell, Hyprland borders, GTK, Qt and running
+# terminals, and the ArcOS wallpaper. After that it does nothing, so users' own choices
+# stick.
+set -euo pipefail
+
+marker="${XDG_STATE_HOME:-${HOME}/.local/state}/arcos/first-login-done"
+[[ -e "${marker}" ]] && exit 0
+
+caelestia scheme set --name arcos
+# --no-smart: keep the scheme instead of deriving one from the wallpaper.
+caelestia wallpaper --file /usr/share/backgrounds/arcos/new-port-city.png --no-smart
+# Hyprland only watches config files that existed when it loaded; reload so it reads the
+# new ~/.config/hypr/scheme/current.lua and watches it for later scheme changes.
+hyprctl reload
+
+mkdir -p "${marker%/*}"
+touch "${marker}"

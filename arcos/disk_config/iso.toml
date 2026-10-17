@@ -1,0 +1,36 @@
+# bootc-image-builder config for the graphical installer ISO (Anaconda).
+# Partitioning: one ext4 filesystem on LUKS ("Encrypt my data"), passphrase entered at install
+# time. --nohome: no separate /home partition, because /var (Flatpaks, container images, OS
+# deployments) and /var/home should share the whole disk.
+# BUG (first PC install, 2026-10-16): with --nohome, autopart still caps / at 70 GiB and leaves
+# the rest of the disk unallocated. Replace autopart with explicit partitions (reqpart
+# --add-boot + part / --grow --encrypted) and test on a disk larger than 70 GiB.
+# The installer still asks which disk to use. The root filesystem must match
+# /usr/lib/bootc/install/00-arcos.toml.
+[customizations.installer.kickstart]
+# @TARGET_IMAGE@ is filled in by `just iso` with the registry image for the variant.
+contents = """
+autopart --type=plain --fstype=ext4 --encrypted --nohome
+
+%post
+bootc switch --mutate-in-place --transport registry @TARGET_IMAGE@
+%end
+"""
+
+# ArcOS has no first-boot setup: the installer creates the one user that direct login
+# starts the session for, so the Users step must be enabled.
+[customizations.installer.modules]
+enable = [
+  "org.fedoraproject.Anaconda.Modules.Storage",
+  "org.fedoraproject.Anaconda.Modules.Runtime",
+  "org.fedoraproject.Anaconda.Modules.Network",
+  "org.fedoraproject.Anaconda.Modules.Security",
+  "org.fedoraproject.Anaconda.Modules.Services",
+  # Keyboard layout and language; the layout also applies to the LUKS prompt at boot.
+  "org.fedoraproject.Anaconda.Modules.Localization",
+  "org.fedoraproject.Anaconda.Modules.Users",
+  "org.fedoraproject.Anaconda.Modules.Timezone",
+]
+disable = [
+  "org.fedoraproject.Anaconda.Modules.Subscription",
+]

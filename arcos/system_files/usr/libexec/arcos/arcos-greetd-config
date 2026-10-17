@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# Writes greetd's config to /run/greetd/config.toml.
+#
+# ArcOS supports direct login on single-user machines: the LUKS passphrase at boot is the
+# authentication. If exactly one human user exists, the config gets an initial_session that
+# logs them into Hyprland. greetd runs it only once per boot (its runfile, /run/greetd.run,
+# guards against logout and restarts); after that, or with zero or several users, greetd
+# shows a plain text login.
+set -euo pipefail
+
+config=/run/greetd/config.toml
+session='uwsm start -e -D Hyprland hyprland.desktop'
+
+uid_min=$(awk '$1 == "UID_MIN" { print $2 }' /etc/login.defs)
+uid_max=$(awk '$1 == "UID_MAX" { print $2 }' /etc/login.defs)
+mapfile -t users < <(getent passwd | awk -F: -v min="${uid_min:-1000}" -v max="${uid_max:-60000}" \
+    '$3 >= min && $3 <= max && $7 !~ /(nologin|false)$/ { print $1 }')
+
+{
+    printf '[terminal]\nvt = 1\n\n'
+    printf '[default_session]\ncommand = "agreety --cmd '\''%s'\''"\nuser = "greetd"\n' "${session}"
+    if (( ${#users[@]} == 1 )); then
+        printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "${session}" "${users[0]}"
+    fi
+} > "${config}.tmp"
+mv "${config}.tmp" "${config}"

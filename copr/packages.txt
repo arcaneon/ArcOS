@@ -1,0 +1,36 @@
+# ArcOS's packages (<name>/<name>.spec) in build order: each one may build-depend on the
+# ones before it. Read by scripts/build-rpms.sh (local builds) and scripts/copr-submit.sh (CI).
+lua5.5
+hyprutils
+hyprwayland-scanner
+hyprland-protocols
+hyprlang
+hyprcursor
+hyprgraphics
+hyprwire
+aquamarine
+hyprland
+hyprtoolkit
+hyprland-guiutils
+hyprpicker
+xdg-desktop-portal-hyprland
+uwsm
+hyprpolkitagent
+yazi
+libcava
+python-materialyoucolor
+m3shapes
+quickshell
+qtengine
+darkly
+gpu-screen-recorder
+papirus-folders
+caelestia-cli
+material-symbols-fonts
+caelestia-shell
+caelestia-hypr-config
+termy
+keyd
+paper-mono-fonts
+hylki
+starship

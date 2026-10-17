@@ -1,0 +1,22 @@
+# Flatpaks installed with ArcOS (arcos-flatpak-preinstall.service, at boot once online).
+# Removing one opts out; it isn't reinstalled.
+
+[Flatpak Preinstall app.zen_browser.zen]
+Branch=stable
+
+# App store (Flatpak only).
+[Flatpak Preinstall io.github.kolunmi.Bazaar]
+Branch=stable
+
+# Image viewer, PDF viewer, video player (VLC), text editor.
+[Flatpak Preinstall org.gnome.Loupe]
+Branch=stable
+
+[Flatpak Preinstall org.gnome.Papers]
+Branch=stable
+
+[Flatpak Preinstall org.videolan.VLC]
+Branch=stable
+
+[Flatpak Preinstall org.gnome.TextEditor]
+Branch=stable

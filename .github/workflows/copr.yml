@@ -1,0 +1,52 @@
+# Builds ArcOS's packages (copr/) in the arcaneon/arcos COPR.
+#
+# copr/scripts/copr-submit.sh submits every package whose name-version-release has no
+# succeeded COPR build yet, in build order (copr/packages.txt), and waits for each build. So
+# a changed spec is rebuilt once its Version or Release is bumped, and re-running this is
+# harmless. The nightly arcos.yml waits while this runs, then picks up the new packages.
+#
+# arc-shell/ is watched too: its package (not written yet) will take its version from the
+# last commit touching arc-shell/, so every change there becomes a new COPR build.
+# Pull requests touching copr/ make the SRPMs without submitting them.
+name: copr
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - copr/**
+      - arc-shell/**
+      - .github/workflows/copr.yml
+  pull_request:
+    paths:
+      - copr/**
+      - .github/workflows/copr.yml
+  workflow_dispatch:
+
+concurrency:
+  group: copr-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-24.04
+    # A full rebuild of every package runs for hours; GitHub's limit is 6.
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+
+      # The config file from https://copr.fedorainfracloud.org/api/ (the token expires
+      # after 180 days; renew it there and update the secret).
+      - name: COPR credentials
+        if: github.event_name != 'pull_request'
+        env:
+          COPR_CONFIG: ${{ secrets.COPR_CONFIG }}
+        run: |
+          mkdir -p ~/.config
+          printf '%s\n' "${COPR_CONFIG}" > ~/.config/copr
+
+      - name: Build in COPR
+        run: copr/scripts/copr-submit.sh ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}

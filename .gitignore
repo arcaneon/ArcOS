@@ -1,0 +1,9 @@
+# Build outputs: copr/output (RPMs, sources), arcos/output (ISO, VM disks)
+output/
+__pycache__/
+*.qcow2
+*.raw
+*.iso
+cosign.key
+# Local working notes (requirements, handoffs), not published
+/notes/

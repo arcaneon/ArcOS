@@ -1,0 +1,17 @@
+[Unit]
+Description=Install the Flatpaks that come with ArcOS
+Documentation=man:flatpak-preinstall(1)
+Wants=network-online.target
+After=network-online.target arcos-flathub.service
+Requires=arcos-flathub.service
+
+[Service]
+Type=oneshot
+# Applies /usr/share/flatpak/preinstall.d on every boot, so image updates can add apps.
+# Without network it fails and retries every few minutes.
+ExecStart=/usr/bin/flatpak preinstall --system --assumeyes --noninteractive
+Restart=on-failure
+RestartSec=5min
+
+[Install]
+WantedBy=multi-user.target

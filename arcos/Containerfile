@@ -1,0 +1,46 @@
+# ArcOS: Fedora Atomic (bootc) images. Two variants, built with `just build <variant>`:
+#   arcos         from ghcr.io/ublue-os/base-main
+#   arcos-nvidia  from ghcr.io/ublue-os/base-nvidia (NVIDIA open kmods), plus the CUDA toolkit
+#
+# Each build step gets its own scratch context stage, so editing one step's script only
+# rebuilds that step and the ones after it.
+
+# Set by the Justfile: the variant's base image, pinned by digest.
+ARG BASE_IMAGE
+
+FROM scratch AS ctx-packages
+COPY build_files/packages.sh /
+
+FROM scratch AS ctx-desktop
+COPY build_files/desktop.sh /
+
+FROM scratch AS ctx-system
+COPY build_files/system.sh /
+COPY system_files /system_files
+COPY system_files_nvidia /system_files_nvidia
+
+FROM ${BASE_IMAGE}
+
+# arcos or arcos-nvidia
+ARG VARIANT
+# Where ArcOS's own packages come from: "local" reads the RPM repo passed as the `rpms`
+# build context (copr/output/rpms, built by `just copr::rpms`), "copr" uses copr:arcaneon/arcos.
+ARG ARCOS_REPO="local"
+
+RUN --mount=type=bind,from=ctx-packages,source=/,target=/ctx \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    /ctx/packages.sh
+
+RUN --mount=type=bind,from=ctx-desktop,source=/,target=/ctx \
+    --mount=type=bind,from=rpms,source=/,target=/run/arcos-rpms \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    /ctx/desktop.sh
+
+RUN --mount=type=bind,from=ctx-system,source=/,target=/ctx \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    /ctx/system.sh
+
+RUN ["bootc", "container", "lint", "--fatal-warnings"]
