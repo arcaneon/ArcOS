@@ -24,8 +24,9 @@ systemctl enable keyd.service
 # Tailscale VPN daemon; `tailscale up` joins the tailnet.
 systemctl enable tailscaled.service
 
-# Session services for every user: the polkit password dialog.
+# Session services for every user: the polkit password dialog and the update notification.
 systemctl --global enable hyprpolkitagent.service
+systemctl --global enable arcos-update-notify.path
 
 # The NVIDIA kmod must match the driver userspace exactly.
 if [[ "${VARIANT}" == arcos-nvidia ]]; then

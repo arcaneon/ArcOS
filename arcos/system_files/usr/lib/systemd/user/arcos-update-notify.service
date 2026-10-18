@@ -1,0 +1,9 @@
+[Unit]
+Description=Notify about a staged ArcOS update
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+# Stays active, so the path unit doesn't retrigger while the update stays staged
+RemainAfterExit=yes
+ExecStart=/usr/bin/notify-send --app-name=ArcOS --icon=system-software-update "New OS available" "The update is downloaded. Restart to apply it."

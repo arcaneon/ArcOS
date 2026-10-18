@@ -1,0 +1,9 @@
+# rpm-ostreed-automatic stages OS updates in the background; tell the user once one is ready.
+[Unit]
+Description=Watch for a staged ArcOS update
+
+[Path]
+PathExists=/run/ostree/staged-deployment
+
+[Install]
+WantedBy=graphical-session.target
