@@ -2,7 +2,7 @@
 
 Name:           hyprtoolkit
 Version:        0.6.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Modern C++ Wayland-native GUI toolkit
 
 License:        BSD-3-Clause
@@ -63,5 +63,8 @@ Headers and pkg-config file for %{name}.
 %{_libdir}/pkgconfig/hyprtoolkit.pc
 
 %changelog
+* Sun Oct 18 2026 Christoph Pracht - 0.6.0-2
+- Rebuild against aquamarine 0.15.1 (the -1 build linked an older libaquamarine)
+
 * Fri Oct 16 2026 Christoph Pracht - 0.6.0-1
 - Initial package

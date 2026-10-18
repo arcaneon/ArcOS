@@ -8,7 +8,7 @@
 
 Name:           hyprland
 Version:        0.56.2
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Dynamic tiling Wayland compositor
 
 # Hyprland: BSD-3-Clause; bundled glaze (header-only, used by hyprpm/start-hyprland): MIT
@@ -127,5 +127,8 @@ rm -rf %{buildroot}%{_includedir}/glaze %{buildroot}%{_datadir}/glaze %{buildroo
 %{_datadir}/pkgconfig/hyprland.pc
 
 %changelog
+* Sun Oct 18 2026 Christoph Pracht - 0.56.2-2
+- Rebuild against aquamarine 0.15.1 (the -1 build linked an older libaquamarine)
+
 * Fri Oct 16 2026 Christoph Pracht - 0.56.2-1
 - Initial package
