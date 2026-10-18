@@ -111,7 +111,7 @@ jobs:
           done
           echo "digest=$(cat "${RUNNER_TEMP}/digest")" >> "${GITHUB_OUTPUT}"
 
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.2
         if: steps.publish.outcome == 'success'
 
       # Legacy signature format (a sha256-<digest>.sig tag): containers/image, which bootc
