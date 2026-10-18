@@ -46,6 +46,8 @@ dnf5 -y install \
     yazi \
     btop \
     fuse-libs \
+    webkit2gtk4.1 \
+    libayatana-appindicator-gtk3 \
     fd-find \
     ripgrep \
     zoxide \
