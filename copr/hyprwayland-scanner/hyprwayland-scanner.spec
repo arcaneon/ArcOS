@@ -2,7 +2,7 @@
 
 Name:           hyprwayland-scanner
 Version:        0.4.6
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Hyprland implementation of wayland-scanner
 
 License:        BSD-3-Clause
@@ -43,5 +43,8 @@ CMake config and pkg-config file for finding %{name} at build time.
 %{_libdir}/pkgconfig/hyprwayland-scanner.pc
 
 %changelog
+* Sun Oct 18 2026 Christoph Pracht - 0.4.6-2
+- Rebuild: the COPR files of -1 were removed with the old epoch-1 builds
+
 * Fri Oct 16 2026 Christoph Pracht - 0.4.6-1
 - Initial package

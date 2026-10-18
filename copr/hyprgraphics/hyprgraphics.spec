@@ -3,7 +3,7 @@
 
 Name:           hyprgraphics
 Version:        0.5.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Hyprland graphics and image utilities library
 
 License:        BSD-3-Clause
@@ -59,5 +59,8 @@ Headers and pkg-config file for %{name}.
 %{_libdir}/pkgconfig/hyprgraphics.pc
 
 %changelog
+* Sun Oct 18 2026 Christoph Pracht - 0.5.1-2
+- Rebuild: the COPR files of -1 were removed with the old epoch-1 builds
+
 * Fri Oct 16 2026 Christoph Pracht - 0.5.1-1
 - Initial package

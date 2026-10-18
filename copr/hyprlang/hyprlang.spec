@@ -3,7 +3,7 @@
 
 Name:           hyprlang
 Version:        0.6.8
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Official implementation library for the hypr config language
 
 License:        LGPL-3.0-only
@@ -44,5 +44,8 @@ Headers and pkg-config file for %{name}.
 %{_libdir}/pkgconfig/hyprlang.pc
 
 %changelog
+* Sun Oct 18 2026 Christoph Pracht - 0.6.8-2
+- Rebuild: the COPR files of -1 were removed with the old epoch-1 builds
+
 * Fri Oct 16 2026 Christoph Pracht - 0.6.8-1
 - Initial package

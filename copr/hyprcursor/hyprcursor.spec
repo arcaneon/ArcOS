@@ -3,7 +3,7 @@
 
 Name:           hyprcursor
 Version:        0.1.13
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Hyprland cursor format, library and utilities
 
 License:        BSD-3-Clause
@@ -51,5 +51,8 @@ Headers and pkg-config file for %{name}.
 %{_libdir}/pkgconfig/hyprcursor.pc
 
 %changelog
+* Sun Oct 18 2026 Christoph Pracht - 0.1.13-2
+- Rebuild: the COPR files of -1 were removed with the old epoch-1 builds
+
 * Fri Oct 16 2026 Christoph Pracht - 0.1.13-1
 - Initial package
