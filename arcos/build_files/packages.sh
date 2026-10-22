@@ -5,6 +5,13 @@ set -xeuo pipefail
 
 kernel_before=$(rpm -q kernel-core)
 
+# Fedora's current updates, so security fixes don't wait for the next base image. Only Fedora's
+# own repos and no weak dependencies: this upgrades what the base ships and adds nothing. The
+# kernel and the NVIDIA driver stay as the base built them (scripts/security-updates.py skips
+# the same packages).
+dnf5 -y upgrade --repo=fedora --repo=updates --setopt=install_weak_deps=False \
+    --exclude='kernel*,kmod-nvidia*,nvidia-driver*,nvidia-kmod*,libnvidia*'
+
 # No toolbox/distrobox workflow on ArcOS.
 dnf5 -y remove toolbox distrobox
 

@@ -1,15 +1,16 @@
 # Builds the ArcOS images (arcos/) and publishes them to ghcr.io/arcaneon/<variant>.
 #
-# At most one published build a day: the nightly run builds a variant only if its inputs
-# (arcos/, the arcaneon/arcos COPR repo, the uBlue base image) changed since the published
-# image (arcos/scripts/ci-inputs.sh). So pushes to arcos/ and new COPR builds reach the image
-# the following night. "Run workflow" builds and publishes right away, changed or not.
-# Pull requests touching arcos/ build without publishing.
+# Every 6 hours, a variant is rebuilt if its inputs (arcos/, the arcaneon/arcos COPR repo, the
+# uBlue base image) changed since the published image, or if Fedora has security fixes the
+# published image doesn't have (arcos/scripts/ci-inputs.sh). Each build upgrades to Fedora's
+# current updates, so a Fedora security fix reaches the image within about 6 hours, plus
+# GitHub's delay in starting scheduled runs. "Run workflow" builds and publishes right away,
+# changed or not. Pull requests touching arcos/ build without publishing.
 name: arcos
 
 on:
   schedule:
-    - cron: "23 4 * * *"
+    - cron: "23 */6 * * *"
   workflow_dispatch:
   pull_request:
     paths:
@@ -51,6 +52,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
+      actions: read
       contents: read
       packages: write
     strategy:
@@ -75,6 +77,9 @@ jobs:
         id: inputs
         env:
           ARCOS_FORCE: ${{ github.event_name != 'schedule' }}
+          # For the published image's package list (a workflow artifact).
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: arcos/scripts/ci-inputs.sh ${{ matrix.variant }}
 
       # The nvidia image is about 14 GB; the runner's preinstalled toolchains are in the way.
@@ -96,11 +101,28 @@ jobs:
             --build-arg VARIANT=${{ matrix.variant }} \
             --build-arg BASE_IMAGE=${{ steps.inputs.outputs.base }} \
             --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
+            --label dev.arcaneon.arcos.run=${{ github.run_id }} \
             --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
             --label org.opencontainers.image.revision=${{ github.sha }} \
             --label org.opencontainers.image.version=44.$(date -u +%Y%m%d) \
             --tag "${IMAGE}:latest" \
             arcos
+
+      # The image's package list, for the security check of later runs (ci-inputs.sh finds
+      # this run through the image's dev.arcaneon.arcos.run label).
+      - name: Save package list
+        if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
+        run: |
+          podman run --rm "${IMAGE}:latest" \
+            rpm -qa --queryformat '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' \
+            > "${RUNNER_TEMP}/packages.txt"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
+        with:
+          name: packages-${{ matrix.variant }}
+          path: ${{ runner.temp }}/packages.txt
+          retention-days: 30
 
       - name: Publish
         id: publish

@@ -3,7 +3,7 @@
 # copr/scripts/copr-submit.sh submits every package whose name-version-release has no
 # succeeded COPR build yet, in build order (copr/packages.txt), and waits for each build. So
 # a changed spec is rebuilt once its Version or Release is bumped, and re-running this is
-# harmless. The nightly arcos.yml waits while this runs, then picks up the new packages.
+# harmless. The scheduled arcos.yml waits while this runs, then picks up the new packages.
 #
 # arc-shell/ is watched too: its package (not written yet) will take its version from the
 # last commit touching arc-shell/, so every change there becomes a new COPR build.

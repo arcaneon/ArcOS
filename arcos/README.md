@@ -24,7 +24,9 @@ Outputs land in `output/` (git-ignored).
 
 ## CI
 
-`.github/workflows/arcos.yml` builds both variants every night, but only those whose inputs
-changed since the published image: this directory, the `arcaneon/arcos` COPR repo, or the
-base image. "Run workflow" on GitHub builds right away. CI installs ArcOS's packages from
+`.github/workflows/arcos.yml` checks both variants every 6 hours and rebuilds those whose
+inputs changed since the published image (this directory, the `arcaneon/arcos` COPR repo, or
+the base image), or that miss a Fedora security fix. Each build upgrades to Fedora's current
+updates, except the kernel and the NVIDIA driver, which stay as the base built them.
+"Run workflow" on GitHub builds right away. CI installs ArcOS's packages from
 COPR instead of a local repo.

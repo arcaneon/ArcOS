@@ -1,6 +1,6 @@
 #!/usr/bin/bash
-# Prints an image variant's base image (used by the Justfile and CI). CI builds from the
-# tag's current digest every night, so base updates reach ArcOS within a day.
+# Prints an image variant's base image (used by the Justfile and CI). CI checks the tag's
+# current digest every 6 hours and builds from it, so base updates reach ArcOS within hours.
 #
 # Usage: scripts/base-image.sh arcos|arcos-nvidia
 case "${1:-}" in
