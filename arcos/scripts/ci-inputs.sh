@@ -6,9 +6,10 @@
 # when the current fingerprint differs from the published image's (or ARCOS_FORCE=true).
 #
 # A build is also needed when Fedora has security fixes the published image doesn't have
-# (scripts/security-updates.py). That check reads the image's package list, which CI saves as
-# an artifact of the run named in the image's dev.arcaneon.arcos.run label, so it needs
-# GH_TOKEN. Without that list (an older image, or the artifact expired), the image is rebuilt.
+# (scripts/security-updates.py). That check reads the image's package list from its
+# dev.arcaneon.arcos.packages label (gzip and base64, written by the Build step in arcos.yml),
+# which `skopeo inspect --config` fetches without the image's layers. An image without the label
+# (built before it existed) is rebuilt.
 #
 # Writes to $GITHUB_OUTPUT (stdout outside CI):
 #   base    the base image pinned to its current digest, for the build
@@ -30,14 +31,17 @@ tree=$(git rev-parse HEAD:arcos)
 inputs=$(printf '%s\n' "${base}@${digest}" "${copr_repo}" "${tree}" | sha256sum | cut -d' ' -f1)
 published=$(skopeo inspect --format "{{index .Labels \"${label}\"}}" "${image}" 2>/dev/null || true)
 
-# Downloads the published image's package list and prints its path, or fails without one.
+# Writes the published image's package list to a file and prints its path, or fails when the
+# image has no (or an empty) list.
 published_packages() {
-    local run dir
-    run=$(skopeo inspect --format '{{index .Labels "dev.arcaneon.arcos.run"}}' "${image}")
-    [[ "${run}" =~ ^[0-9]+$ ]] || return 1
-    dir=$(mktemp -d)
-    gh run download "${run}" --name "packages-${variant}" --dir "${dir}" >&2 || return 1
-    echo "${dir}/packages.txt"
+    local encoded file
+    encoded=$(skopeo inspect --config "${image}" |
+        jq -r '.config.Labels["dev.arcaneon.arcos.packages"] // empty')
+    [[ -n "${encoded}" ]] || return 1
+    file=$(mktemp)
+    base64 -d <<<"${encoded}" | gunzip > "${file}" || return 1
+    [[ -s "${file}" ]] || return 1
+    echo "${file}"
 }
 
 # Prints the Fedora security fixes missing from a package list, one package per line.

@@ -52,7 +52,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
-      actions: read
       contents: read
       packages: write
     strategy:
@@ -77,9 +76,6 @@ jobs:
         id: inputs
         env:
           ARCOS_FORCE: ${{ github.event_name != 'schedule' }}
-          # For the published image's package list (a workflow artifact).
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: arcos/scripts/ci-inputs.sh ${{ matrix.variant }}
 
       # The nvidia image is about 14 GB; the runner's preinstalled toolchains are in the way.
@@ -90,42 +86,42 @@ jobs:
             /opt/hostedtoolcache /usr/local/share/boost /usr/local/share/powershell
           df -h /
 
+      # Built twice: the second build adds the image's package list as a label
+      # (dev.arcaneon.arcos.packages, gzip and base64), which ci-inputs.sh reads to check later
+      # runs for missing Fedora security fixes. Every layer comes from the first build's cache, so
+      # the second only writes a new image config. The list must describe the published layers,
+      # so the step fails if any layer was built again.
       - name: Build
         if: steps.inputs.outputs.build == 'true'
         run: |
           # ARCOS_REPO=copr installs from COPR; the local-repo build context stays empty.
           mkdir -p "${RUNNER_TEMP}/no-rpms"
-          podman build \
-            --build-context rpms="${RUNNER_TEMP}/no-rpms" \
-            --build-arg ARCOS_REPO=copr \
-            --build-arg VARIANT=${{ matrix.variant }} \
-            --build-arg BASE_IMAGE=${{ steps.inputs.outputs.base }} \
-            --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
-            --label dev.arcaneon.arcos.run=${{ github.run_id }} \
-            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
-            --label org.opencontainers.image.revision=${{ github.sha }} \
-            --label org.opencontainers.image.version=44.$(date -u +%Y%m%d) \
-            --tag "${IMAGE}:latest" \
-            arcos
+          version=44.$(date -u +%Y%m%d)
+          build() {
+            podman build \
+              --build-context rpms="${RUNNER_TEMP}/no-rpms" \
+              --build-arg ARCOS_REPO=copr \
+              --build-arg VARIANT=${{ matrix.variant }} \
+              --build-arg BASE_IMAGE=${{ steps.inputs.outputs.base }} \
+              --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
+              --label dev.arcaneon.arcos.run=${{ github.run_id }} \
+              --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+              --label org.opencontainers.image.revision=${{ github.sha }} \
+              --label org.opencontainers.image.version=${version} \
+              "$@" \
+              --tag "${IMAGE}:latest" \
+              arcos
+          }
+          layers() { podman image inspect --format '{{json .RootFS.Layers}}' "${IMAGE}:latest"; }
 
-      # The image's package list, for the security check of later runs (ci-inputs.sh finds
-      # this run through the image's dev.arcaneon.arcos.run label).
-      - name: Save package list
-        if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
-        run: |
-          podman run --rm "${IMAGE}:latest" \
-            rpm -qa --queryformat '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' \
-            > "${RUNNER_TEMP}/packages.txt"
-
-      # A failed upload (the account's artifact storage quota, say) mustn't keep the image from
-      # being published; without the list, the next check just rebuilds it.
-      - uses: actions/upload-artifact@v7
-        if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
-        continue-on-error: true
-        with:
-          name: packages-${{ matrix.variant }}
-          path: ${{ runner.temp }}/packages.txt
-          retention-days: 30
+          build
+          built=$(layers)
+          packages=$(podman run --rm "${IMAGE}:latest" \
+              rpm -qa --queryformat '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' |
+            sort | gzip -9n | base64 -w0)
+          build --label "dev.arcaneon.arcos.packages=${packages}"
+          [[ "$(layers)" == "${built}" ]] ||
+            { echo "the labelled build didn't reuse every layer, so its package list may be wrong" >&2; exit 1; }
 
       # Installed systems reject updates without a valid ArcOS signature, so the image is pushed
       # under its commit tag first, and the tags they follow (latest, 44, the date) move to it only
