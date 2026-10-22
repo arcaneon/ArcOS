@@ -10,6 +10,11 @@ The bootc image build for ArcOS, based on uBlue's `base-main` (`arcos`) and `bas
 
 ## Building locally
 
+ArcOS is developed on ArcOS: the image ships what building and testing it needs (podman, just,
+cosign, skopeo, and QEMU, OVMF, swtpm and bcvk for the VMs). Run builds from your own terminal,
+or with `env -u NOTIFY_SOCKET` from tools that set it: an inherited `NOTIFY_SOCKET` leaves
+`/run/user/...` in the image, and `bootc container lint` then fails.
+
 ArcOS's own packages come from `../copr`. Build them into a local repo first, then the
 image (from the repo root):
 

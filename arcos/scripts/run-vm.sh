@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Boots an ArcOS disk image in QEMU: UEFI (OVMF), KVM, virtio-gpu with virgl so Hyprland
-# gets GL. Headless: the screen is on VNC 127.0.0.1:5901 (scripts/vnc-screenshot.py), keys go
+# gets GL. Runs on ArcOS itself, which ships QEMU, OVMF and bcvk (build_files/packages.sh). Headless: the screen is on VNC 127.0.0.1:5901 (scripts/vnc-screenshot.py), keys go
 # through QMP (output/vm/qmp.sock). Root's SSH key is passed as a systemd credential (a tmpfiles.d
 # line that overwrites /root/.ssh/authorized_keys), so `ssh -p 2222 root@127.0.0.1` works
 # without baking a key into the image. ArcOS ships with sshd off and port 22 closed, so two more
@@ -13,8 +13,10 @@ set -euo pipefail
 disk=$1
 iso=${2:-}
 vm=$(dirname "${disk}")
-ovmf_code=/usr/share/edk2/x64/OVMF_CODE.4m.fd
-ovmf_vars_template=/usr/share/edk2/x64/OVMF_VARS.4m.fd
+# Fedora's edk2-ovmf. Its .secboot.fd pair (with Microsoft's keys enrolled) is for Secure Boot
+# tests (docs/security/secure-boot.md, SB-7).
+ovmf_code=/usr/share/edk2/ovmf/OVMF_CODE.fd
+ovmf_vars_template=/usr/share/edk2/ovmf/OVMF_VARS.fd
 
 [[ -f "${vm}/OVMF_VARS.fd" ]] || cp "${ovmf_vars_template}" "${vm}/OVMF_VARS.fd"
 [[ -f "${vm}/id_ed25519" ]] || ssh-keygen -q -t ed25519 -N '' -C arcos-vm -f "${vm}/id_ed25519"

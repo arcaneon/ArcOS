@@ -28,6 +28,13 @@ dnf5 -y install \
 # Code's uses bubblewrap and socat, Codex's bubblewrap.
 dnf5 -y install bubblewrap socat
 
+# VM testing of ArcOS images, on ArcOS itself (`just arcos::vm-disk`, `just arcos::run-vm`):
+# QEMU with the virgl display Hyprland needs, UEFI firmware (also with Secure Boot), a
+# software TPM, and bcvk, which installs an image onto a VM disk.
+dnf5 -y install --setopt=install_weak_deps=False \
+    qemu-system-x86-core qemu-img qemu-ui-egl-headless qemu-device-display-virtio-vga-gl \
+    edk2-ovmf swtpm bcvk
+
 if [[ "${VARIANT}" == arcos-nvidia ]]; then
     # CUDA toolkit and cuDNN from negativo17's fedora-nvidia repo, the repo the driver comes
     # from (the base ships it disabled). nvcc uses the cuda-gcc compat compiler it pulls in,
