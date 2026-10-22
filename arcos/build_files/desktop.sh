@@ -55,11 +55,13 @@ dnf5 -y install \
     pavucontrol \
     blueman \
     jetbrains-mono-fonts-all \
+    ibm-plex-fonts-all \
     google-noto-sans-fonts \
     google-noto-serif-fonts \
     google-noto-color-emoji-fonts \
     paper-mono-fonts \
-    paper-mono-nerd-fonts
+    paper-mono-nerd-fonts \
+    implex-mono-fonts
 
 # Fedora ships older hyprutils/hyprlang/hyprcursor/hyprgraphics and quickshell; ours must win.
 dnf5 repoquery --installed --qf '%{name}-%{evr} %{from_repo}\n' \
@@ -68,7 +70,7 @@ dnf5 repoquery --installed --qf '%{name}-%{evr} %{from_repo}\n' \
     quickshell m3shapes libcava python3-materialyoucolor caelestia-cli caelestia-shell \
     qtengine darkly gpu-screen-recorder papirus-folders \
     caelestia-hypr-config material-symbols-fonts yazi termy \
-    hylki keyd paper-mono-fonts paper-mono-nerd-fonts starship |
+    hylki keyd paper-mono-fonts paper-mono-nerd-fonts implex-mono-fonts starship |
     tee /dev/stderr | awk '$2 != "arcos" && $2 !~ /^copr:/ { bad = 1 } END { exit bad }'
 
 rm -f /etc/yum.repos.d/arcos.repo

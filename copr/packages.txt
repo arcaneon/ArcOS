@@ -34,3 +34,4 @@ keyd
 paper-mono-fonts
 hylki
 starship
+implex-mono-fonts
