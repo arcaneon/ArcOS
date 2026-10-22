@@ -24,6 +24,10 @@ dnf5 -y install \
     libxkbcommon-x11-devel libzstd-devel mesa-libgbm-devel openssl-devel pixman-devel \
     sqlite-devel systemd-devel vulkan-loader-devel wayland-devel wayland-protocols-devel
 
+# What AI coding agents' sandboxes need, so they work without setup (SECURITY.md DV-4): Claude
+# Code's uses bubblewrap and socat, Codex's bubblewrap.
+dnf5 -y install bubblewrap socat
+
 if [[ "${VARIANT}" == arcos-nvidia ]]; then
     # CUDA toolkit and cuDNN from negativo17's fedora-nvidia repo, the repo the driver comes
     # from (the base ships it disabled). nvcc uses the cuda-gcc compat compiler it pulls in,
