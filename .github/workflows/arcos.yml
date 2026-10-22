@@ -86,42 +86,39 @@ jobs:
             /opt/hostedtoolcache /usr/local/share/boost /usr/local/share/powershell
           df -h /
 
-      # Built twice: the second build adds the image's package list as a label
-      # (dev.arcaneon.arcos.packages, gzip and base64), which ci-inputs.sh reads to check later
-      # runs for missing Fedora security fixes. Every layer comes from the first build's cache, so
-      # the second only writes a new image config. The list must describe the published layers,
-      # so the step fails if any layer was built again.
+      # After the build, the image's package list is added as a label (dev.arcaneon.arcos.packages,
+      # gzip and base64), which ci-inputs.sh reads to check later runs for missing Fedora security
+      # fixes. It is added by a second build that is only `FROM` the image, so no step can run
+      # again: rebuilding with the extra label made the runner's podman rerun packages.sh. The list
+      # must describe the published layers, so the step fails if they changed anyway.
       - name: Build
         if: steps.inputs.outputs.build == 'true'
         run: |
           # ARCOS_REPO=copr installs from COPR; the local-repo build context stays empty.
-          mkdir -p "${RUNNER_TEMP}/no-rpms"
-          version=44.$(date -u +%Y%m%d)
-          build() {
-            podman build \
-              --build-context rpms="${RUNNER_TEMP}/no-rpms" \
-              --build-arg ARCOS_REPO=copr \
-              --build-arg VARIANT=${{ matrix.variant }} \
-              --build-arg BASE_IMAGE=${{ steps.inputs.outputs.base }} \
-              --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
-              --label dev.arcaneon.arcos.run=${{ github.run_id }} \
-              --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
-              --label org.opencontainers.image.revision=${{ github.sha }} \
-              --label org.opencontainers.image.version=${version} \
-              "$@" \
-              --tag "${IMAGE}:latest" \
-              arcos
-          }
-          layers() { podman image inspect --format '{{json .RootFS.Layers}}' "${IMAGE}:latest"; }
+          mkdir -p "${RUNNER_TEMP}/no-rpms" "${RUNNER_TEMP}/empty"
+          podman build \
+            --build-context rpms="${RUNNER_TEMP}/no-rpms" \
+            --build-arg ARCOS_REPO=copr \
+            --build-arg VARIANT=${{ matrix.variant }} \
+            --build-arg BASE_IMAGE=${{ steps.inputs.outputs.base }} \
+            --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
+            --label dev.arcaneon.arcos.run=${{ github.run_id }} \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.version=44.$(date -u +%Y%m%d) \
+            --tag "${IMAGE}:latest" \
+            arcos
 
-          build
+          layers() { podman image inspect --format '{{json .RootFS.Layers}}' "${IMAGE}:latest"; }
           built=$(layers)
           packages=$(podman run --rm "${IMAGE}:latest" \
               rpm -qa --queryformat '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' |
             sort | gzip -9n | base64 -w0)
-          build --label "dev.arcaneon.arcos.packages=${packages}"
+          echo "FROM ${IMAGE}:latest" |
+            podman build --label "dev.arcaneon.arcos.packages=${packages}" --tag "${IMAGE}:latest" \
+              --file - "${RUNNER_TEMP}/empty"
           [[ "$(layers)" == "${built}" ]] ||
-            { echo "the labelled build didn't reuse every layer, so its package list may be wrong" >&2; exit 1; }
+            { echo "labelling changed the image's layers, so its package list may be wrong" >&2; exit 1; }
 
       # Installed systems reject updates without a valid ArcOS signature, so the image is pushed
       # under its commit tag first, and the tags they follow (latest, 44, the date) move to it only
