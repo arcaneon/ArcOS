@@ -117,8 +117,11 @@ jobs:
             rpm -qa --queryformat '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' \
             > "${RUNNER_TEMP}/packages.txt"
 
+      # A failed upload (the account's artifact storage quota, say) mustn't keep the image from
+      # being published; without the list, the next check just rebuilds it.
       - uses: actions/upload-artifact@v7
         if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
+        continue-on-error: true
         with:
           name: packages-${{ matrix.variant }}
           path: ${{ runner.temp }}/packages.txt

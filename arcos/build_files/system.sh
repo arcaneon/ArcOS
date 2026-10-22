@@ -58,6 +58,9 @@ if [[ "${VARIANT}" == arcos-nvidia ]]; then
     [[ "${kmod_version}" == "${driver_version}" ]] || { echo "kmod-nvidia ${kmod_version} != nvidia-driver ${driver_version}" >&2; exit 1; }
 fi
 
-# Build leftovers: dnf state and runtime-only directories don't belong in the image.
+# Build leftovers: dnf state and runtime-only directories don't belong in the image. Package
+# scripts (packages.sh's Fedora upgrade runs them) leave directories in /run, such as
+# /run/hplip; all of /run goes, except what podman mounts into every build step.
 dnf5 clean all
-rm -rf /tmp/* /var/tmp/* /var/lib/dnf/repos /run/dnf /run/selinux-policy
+rm -rf /tmp/* /var/tmp/* /var/lib/dnf/repos
+find /run -mindepth 1 -maxdepth 1 ! -name .containerenv ! -name secrets ! -name systemd -exec rm -rf {} +
