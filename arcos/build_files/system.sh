@@ -51,6 +51,22 @@ systemctl enable tailscaled.service
 systemctl --global enable hyprpolkitagent.service
 systemctl --global enable arcos-update-notify.path
 
+# Secure Boot (docs/security/secure-boot.md). fwupd fetches LVFS metadata daily, so firmware
+# trust-list updates (Microsoft's 2023 CAs, dbx revocations) are offered (SB-5).
+systemctl enable fwupd-refresh.timer
+# Every kernel module must be signed by a key the boot chain trusts (SB-1): Fedora's, or uBlue's,
+# which signs the NVIDIA modules and is enrolled as a MOK. With Secure Boot on, the kernel
+# refuses any other module. Not traced: it's one line per module.
+{ set +x; } 2>/dev/null
+untrusted=$(find /usr/lib/modules -name '*.ko*' | while read -r module; do
+    case "$(modinfo -F signer "${module}")" in
+    "Fedora kernel signing key" | "ublue kernel") ;;
+    *) echo "${module}" ;;
+    esac
+done)
+set -x
+[[ -z "${untrusted}" ]] || { echo "kernel modules Secure Boot would refuse:" >&2; echo "${untrusted}" >&2; exit 1; }
+
 # The NVIDIA kmod must match the driver userspace exactly.
 if [[ "${VARIANT}" == arcos-nvidia ]]; then
     kmod_version=$(rpm -q --qf '%{VERSION}' kmod-nvidia)

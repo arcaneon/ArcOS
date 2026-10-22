@@ -179,6 +179,11 @@ audit.
 - **BT-7** ArcOS SHOULD move to a boot chain that is verified end to end (signed kernel, initramfs
   and `/usr`, through unified kernel images and composefs with fs-verity) as soon as bootc supports
   it on Fedora without making updates less reliable.
+- **BT-8** Laptops SHOULD hibernate to the encrypted disk after a while in suspend and when the
+  battery runs low, so a sleeping laptop holds no disk key in memory and loses no work. Secure
+  Boot's lockdown blocks hibernation today, so hibernation is out of scope until Fedora's kernel
+  can verify hibernation images. Secure Boot (BT-2) comes first, and laptops suspend (decided
+  2026-10-22; see `docs/security/secure-boot.md`).
 
 ### 4.3 Updates (UP)
 

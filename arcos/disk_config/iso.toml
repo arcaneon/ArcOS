@@ -16,6 +16,14 @@ autopart --type=plain --fstype=ext4 --encrypted --nohome
 
 %post
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry @TARGET_IMAGE@
+
+# Secure Boot (docs/security/secure-boot.md, SB-2): queue the key that signs the NVIDIA modules
+# as a MOK. At the first boot, shim's MokManager waits for Enroll MOK, Continue, Yes and the
+# password "universalblue" (as in uBlue's `ujust enroll-secure-boot-key`).
+if rpm -q kmod-nvidia > /dev/null 2>&1; then
+    mokutil --timeout -1
+    printf 'universalblue\\nuniversalblue\\n' | mokutil --import /etc/pki/akmods/certs/akmods-ublue.der
+fi
 %end
 """
 
