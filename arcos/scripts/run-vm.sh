@@ -3,7 +3,8 @@
 # gets GL. Headless: the screen is on VNC 127.0.0.1:5901 (scripts/vnc-screenshot.py), keys go
 # through QMP (output/vm/qmp.sock). Root's SSH key is passed as a systemd credential (a tmpfiles.d
 # line that overwrites /root/.ssh/authorized_keys), so `ssh -p 2222 root@127.0.0.1` works
-# without baking a key into the image.
+# without baking a key into the image. ArcOS ships with sshd off and port 22 closed, so two more
+# credentials add unit drop-ins that start sshd and open the port, in this VM only.
 #
 # Usage: scripts/run-vm.sh DISK [INSTALLER_ISO]
 #   With an ISO, an empty DISK (qcow2) is created if missing and the VM boots the installer.
@@ -37,5 +38,7 @@ exec qemu-system-x86_64 \
     -device virtio-keyboard-pci -device virtio-tablet-pci \
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0 \
     -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$(printf 'f+~ /root/.ssh/authorized_keys 0600 root root - %s\n' "$(base64 -w0 "${vm}/id_ed25519.pub")" | base64 -w0)" \
+    -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target~arcos-vm-ssh=$(printf '[Unit]\nWants=sshd.service\n' | base64 -w0)" \
+    -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.firewalld.service~arcos-vm-ssh=$(printf '[Service]\nExecStartPost=-/usr/bin/firewall-cmd --add-service=ssh\n' | base64 -w0)" \
     -qmp unix:"${vm}/qmp.sock",server=on,wait=off \
     -serial file:"${vm}/serial.log"

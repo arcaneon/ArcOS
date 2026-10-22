@@ -7,6 +7,29 @@ if [[ "${VARIANT}" == arcos-nvidia ]]; then
     cp -avf /ctx/system_files_nvidia/. /
 fi
 
+# Updates must carry ArcOS's signature (SECURITY.md SC-1). Add a rule for ghcr.io/arcaneon to the
+# base's policy.json, keeping uBlue's rules. Every etc/pki/containers/arcos*.pub is accepted, so a
+# backup key only needs its file added. bootc and rpm-ostree apply this policy to every pull.
+keys=(/etc/pki/containers/arcos*.pub)
+[[ -f "${keys[0]}" ]] || { echo "no ArcOS signing key in /etc/pki/containers" >&2; exit 1; }
+jq '.transports.docker["ghcr.io/arcaneon"] = [{
+        type: "sigstoreSigned",
+        keyPaths: $ARGS.positional,
+        signedIdentity: { type: "matchRepository" }
+    }]' /etc/containers/policy.json --args "${keys[@]}" > /etc/containers/policy.json.new
+mv /etc/containers/policy.json.new /etc/containers/policy.json
+# `bootc switch --enforce-container-sigpolicy` (the installer) refuses a policy that accepts
+# anything by default.
+jq -e '.default[0].type == "reject"' /etc/containers/policy.json
+
+# Nothing listens on the network by default (SECURITY.md NW-1, NW-2); `ujust enable-ssh` turns
+# SSH on, key-only (etc/ssh/sshd_config.d/30-arcos.conf). The first boot applies presets, and
+# Fedora's enable sshd, so ArcOS's preset (40-arcos.preset) disables it as well.
+systemctl disable sshd.service
+# The arcos zone (usr/lib/firewalld/zones/arcos.xml) lets in mDNS and DHCPv6 replies only.
+sed -i 's/^DefaultZone=.*/DefaultZone=arcos/' /etc/firewalld/firewalld.conf
+grep -qx 'DefaultZone=arcos' /etc/firewalld/firewalld.conf
+
 # Direct login: greetd owns VT1 (see greetd.service.d/arcos.conf).
 systemctl disable getty@tty1.service
 systemctl enable greetd.service

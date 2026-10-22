@@ -9,11 +9,13 @@
 # /usr/lib/bootc/install/00-arcos.toml.
 [customizations.installer.kickstart]
 # @TARGET_IMAGE@ is filled in by `just iso` with the registry image for the variant.
+# --enforce-container-sigpolicy records the signed transport in the deployment, so updates must
+# also pass the image's policy.json (build_files/system.sh), which requires ArcOS's signature.
 contents = """
 autopart --type=plain --fstype=ext4 --encrypted --nohome
 
 %post
-bootc switch --mutate-in-place --transport registry @TARGET_IMAGE@
+bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry @TARGET_IMAGE@
 %end
 """
 

@@ -1,0 +1,5 @@
+# ArcOS presets, read before Fedora's (90-default.preset enables sshd). The first boot applies
+# presets; build_files/system.sh sets the same state in the image.
+
+# No inbound services by default; `ujust enable-ssh` turns SSH on.
+disable sshd.service

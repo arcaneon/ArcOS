@@ -124,26 +124,43 @@ jobs:
           path: ${{ runner.temp }}/packages.txt
           retention-days: 30
 
-      - name: Publish
-        id: publish
+      # Installed systems reject updates without a valid ArcOS signature, so the image is pushed
+      # under its commit tag first, and the tags they follow (latest, 44, the date) move to it only
+      # once its signature verifies. A signing failure or a key mismatch then never reaches them.
+      - name: Push
+        id: push
         if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
         run: |
-          for tag in "44.$(date -u +%Y%m%d)" "sha-${GITHUB_SHA::7}" 44 latest; do
-            podman push --digestfile "${RUNNER_TEMP}/digest" "${IMAGE}:latest" "${IMAGE}:${tag}"
-          done
+          podman push --digestfile "${RUNNER_TEMP}/digest" "${IMAGE}:latest" "${IMAGE}:sha-${GITHUB_SHA::7}"
           echo "digest=$(cat "${RUNNER_TEMP}/digest")" >> "${GITHUB_OUTPUT}"
 
       - uses: sigstore/cosign-installer@v4.1.2
-        if: steps.publish.outcome == 'success'
+        if: steps.push.outcome == 'success'
 
       # Legacy signature format (a sha256-<digest>.sig tag): containers/image, which bootc
       # uses to enforce the signature policy, doesn't read cosign 3's new bundle format.
       - name: Sign
-        if: steps.publish.outcome == 'success'
+        if: steps.push.outcome == 'success'
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           COSIGN_PASSWORD: ""
         run: |
           cosign sign --yes --key env://COSIGN_PRIVATE_KEY \
             --new-bundle-format=false --use-signing-config=false \
-            "${IMAGE}@${{ steps.publish.outputs.digest }}"
+            "${IMAGE}@${{ steps.push.outputs.digest }}"
+
+      # With the public key the image ships (policy.json in build_files/system.sh points at it).
+      - name: Verify signature
+        if: steps.push.outcome == 'success'
+        run: |
+          cosign verify --key arcos/system_files/etc/pki/containers/arcos.pub \
+            "${IMAGE}@${{ steps.push.outputs.digest }}" > /dev/null
+
+      # Copied by digest, so every tag points at exactly the signed manifest.
+      - name: Publish
+        if: steps.push.outcome == 'success'
+        run: |
+          for tag in "44.$(date -u +%Y%m%d)" 44 latest; do
+            skopeo copy --preserve-digests \
+              "docker://${IMAGE}@${{ steps.push.outputs.digest }}" "docker://${IMAGE}:${tag}"
+          done

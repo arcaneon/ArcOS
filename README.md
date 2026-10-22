@@ -14,6 +14,8 @@ An opinionated Fedora Atomic Desktop.
 - Developer Centric
   - Shipped with developer libraries.
   - Nvidia/Cuda drivers and utils for AI workflows (Alternatively ROCm) provided.
+- Secure by Default
+  - [SECURITY.md](SECURITY.md): the security policy every change follows, and how to report a vulnerability.
 
   
 ## Default Applications

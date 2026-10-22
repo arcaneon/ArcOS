@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ArcOS's default zone (build_files/system.sh sets DefaultZone=arcos). Like Fedora's public zone,
+     but without SSH: nothing comes in except the replies that local discovery (mDNS) and IPv6
+     address setup (DHCPv6) need. `ujust enable-ssh` adds SSH. -->
+<zone>
+  <short>ArcOS</short>
+  <description>Incoming connections are rejected, except mDNS and DHCPv6 replies. Open a port with firewall-cmd --permanent --add-port=PORT/tcp, or a service with --add-service=NAME.</description>
+  <service name="mdns"/>
+  <service name="dhcpv6-client"/>
+  <forward/>
+</zone>

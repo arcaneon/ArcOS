@@ -30,3 +30,15 @@ the base image), or that miss a Fedora security fix. Each build upgrades to Fedo
 updates, except the kernel and the NVIDIA driver, which stay as the base built them.
 "Run workflow" on GitHub builds right away. CI installs ArcOS's packages from
 COPR instead of a local repo.
+
+Installed systems accept only images signed with `system_files/etc/pki/containers/arcos.pub`
+(the `ghcr.io/arcaneon` rule that `build_files/system.sh` adds to `policy.json`). CI pushes each
+build under its `sha-` tag, signs it, verifies the signature with that key, and only then moves
+`latest`, `44` and the date tag to it.
+
+## Security defaults
+
+ArcOS follows [SECURITY.md](../SECURITY.md). Nothing listens on the network by default: sshd is
+off and the firewall's default zone (`arcos`) lets in only mDNS and DHCPv6. `ujust enable-ssh`
+turns on key-only SSH and opens its port; `ujust disable-ssh` reverses it. Test VMs
+(`just run-vm`) get sshd through systemd credentials, not through the image.

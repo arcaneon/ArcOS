@@ -1,0 +1,6 @@
+# ArcOS images are signed with cosign (.github/workflows/arcos.yml), which stores the signature as
+# an OCI attachment next to the image. policy.json's ghcr.io/arcaneon entry (build_files/system.sh)
+# needs it to verify every update.
+docker:
+  ghcr.io/arcaneon:
+    use-sigstore-attachments: true
