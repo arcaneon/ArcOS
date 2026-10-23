@@ -2,7 +2,7 @@
 
 What ArcOS needs so that every install runs with UEFI Secure Boot on (SECURITY.md BT-2, audit
 finding A-03), and what it unlocks later: TPM unlock that is safe (BT-3, A-06) and a sealed boot
-chain (BT-7, A-21). Facts are as of 2026-10-22, from the image and the main PC.
+chain (BT-7, A-21). Facts are as of 2026-10-22, from the published images.
 
 ## How the chain works today
 
@@ -77,7 +77,7 @@ with A-19.
 - **Hibernation:** wanted on laptops, but blocked by lockdown today; see
   [Hibernation and Secure Boot](#hibernation-and-secure-boot). Until it works, defaults must not
   rely on it: Caelestia's default idle actions end in `suspendThenHibernate`, which fails under
-  lockdown. Desktops that also serve, like the main PC, neither hibernate nor suspend on idle.
+  lockdown. Machines that also serve must not suspend on idle either.
 - **Out-of-tree modules:** ones that people commonly add (v4l2loopback for virtual cameras, Xbox
   controller drivers, VirtualBox) come pre-signed, from uBlue's akmods images or built and signed
   in ArcOS's CI. They aren't built on the machine.
@@ -132,8 +132,7 @@ protection for the whole machine:
 **Decision (2026-10-22): hibernation is out of scope until the kernel supports it under lockdown.**
 Secure Boot stays on everywhere (BT-2), and laptops suspend. The suspend has to be safe: the
 lock screen must win the race with suspend (A-09), because it is the one control between a thief
-and a suspended laptop. Desktops lose nothing: the main PC, a desktop that also serves, neither
-hibernates nor suspends on idle.
+and a suspended laptop. Desktops lose nothing: they don't run on battery.
 
 ArcOS follows the upstream patches (audit roadmap, phase 3). Once Fedora's kernel can hibernate
 under lockdown, hibernation becomes the laptop default, and needs:
@@ -143,42 +142,31 @@ under lockdown, hibernation becomes the laptop default, and needs:
   managing on ostree;
 - laptop idle defaults of suspend, then hibernate (`suspend-then-hibernate`).
 
-## The main PC
+## Turning Secure Boot on
 
-**State on 2026-10-22:**
+Once per machine. The order matters: a firmware update resets the firmware settings and can clear
+the stored variables that hold an enrolled MOK, and the firmware's "install default keys"
+overwrites the trust lists with its built-in ones. So each step comes where nothing later undoes it.
 
-- **Firmware:** ASUS board, Secure Boot off.
-- **db** (what the firmware trusts): Microsoft UEFI CA 2011, Windows Production PCA 2011,
-  Canonical's CA and ASUS's own keys. Microsoft's 2023 CA is missing, so fwupd rates the db as
-  "Invalid".
-- **KEK:** Microsoft 2011.
-- **dbx** (revocations): version 20230501, which misses everything revoked since, including the
-  June 2026 shim revocations.
-- **Boot software:** shim 16.1-7, GRUB 2.12-66.
-- **MOK list:** only Fedora's CA; the uBlue key isn't enrolled.
-- **TPM:** 2.0, with no LUKS token.
-- **fwupd security level:** HSI:1.
+1. **Update the firmware first,** from the vendor, or with `fwupdmgr update` where the vendor
+   publishes on LVFS. Afterwards, set again what its defaults reset.
+2. **Boot the newest ArcOS image** (`rpm-ostree upgrade`, then reboot).
+3. **Run `ujust enable-secure-boot`.** On `arcos-nvidia` it queues the NVIDIA key: reboot, and in
+   MokManager choose *Enroll MOK → Continue → Yes*, type `universalblue`, then *Reboot*. On
+   `arcos` and `arcos-rocm` there is nothing to enroll.
+4. **Turn Secure Boot on** in the firmware setup, with the factory keys (SB-4). Install the default
+   keys only if the firmware has none.
+5. **Check** after booting as usual (the disk passphrase is unchanged): `mokutil --sb-state` says
+   `SecureBoot enabled`, `cat /sys/kernel/security/lockdown` shows `[integrity]`, and on NVIDIA
+   machines `nvidia-smi` lists the GPU.
+6. **Update the trust lists last:** `fwupdmgr refresh`, then `fwupdmgr update` offers Microsoft's
+   2023 KEK and db and the current dbx where the firmware lacks them. ArcOS's shim is signed with
+   both Microsoft's 2011 and 2023 UEFI CAs, so it boots before and after. fwupd refuses a dbx
+   update that would revoke the installed shim. Don't install the firmware's default keys
+   afterwards, or these updates are lost.
 
-**Turning Secure Boot on:**
-
-1. Run `ujust enable-secure-boot` and reboot. In MokManager, choose *Enroll MOK → Continue →
-   Yes*, type `universalblue`, then *Reboot*.
-2. In the firmware setup (ASUS: *Boot → Secure Boot*), set *OS Type* to *Windows UEFI mode*,
-   keep or install the default keys, and save.
-3. Boot as usual; the disk passphrase is unchanged. Check:
-
-   ```bash
-   mokutil --sb-state
-   cat /sys/kernel/security/lockdown
-   nvidia-smi
-   ```
-
-   Expected: `SecureBoot enabled`, `[integrity]`, and the GPU listed.
-4. Once that works, update the trust lists: `fwupdmgr refresh`, then `fwupdmgr update` (the
-   2023 KEK and db, and the dbx).
-
-If the desktop comes up without the NVIDIA driver, the key wasn't enrolled. Repeat step 1. Turning
-Secure Boot off in the firmware brings the old state back.
+If the desktop comes up without the NVIDIA driver, the key wasn't enrolled: repeat step 3. Turning
+Secure Boot off in the firmware brings the previous state back.
 
 ## Open decisions
 
