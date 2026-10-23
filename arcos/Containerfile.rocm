@@ -1,0 +1,18 @@
+# arcos-rocm: the arcos image plus AMD GPU compute, ROCm from Fedora's packages
+# (build_files/rocm.sh). Built FROM a finished arcos image, so it shares all of arcos's layers and
+# adds one.
+
+# localhost/arcos:latest (the Justfile), or ghcr.io/arcaneon/arcos by digest (CI).
+ARG BASE_IMAGE
+
+FROM scratch AS ctx
+COPY build_files/rocm.sh /
+
+FROM ${BASE_IMAGE}
+
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    /ctx/rocm.sh
+
+RUN ["bootc", "container", "lint", "--fatal-warnings"]

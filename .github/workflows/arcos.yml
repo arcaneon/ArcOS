@@ -1,4 +1,6 @@
-# Builds the ArcOS images (arcos/) and publishes them to ghcr.io/arcaneon/<variant>.
+# Builds the ArcOS images (arcos/) and publishes them to ghcr.io/arcaneon/<variant>: arcos and
+# arcos-nvidia from uBlue's bases, then arcos-rocm on top of arcos. The steps for one image are in
+# build.yml.
 #
 # Every 6 hours, a variant is rebuilt if its inputs (arcos/, the arcaneon/arcos COPR repo, the
 # uBlue base image) changed since the published image, or if Fedora has security fixes the
@@ -16,6 +18,7 @@ on:
     paths:
       - arcos/**
       - .github/workflows/arcos.yml
+      - .github/workflows/build.yml
 
 concurrency:
   group: arcos-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
@@ -49,114 +52,27 @@ jobs:
     needs: wait-for-copr
     # Also runs when wait-for-copr was skipped (pull requests).
     if: ${{ !failure() && !cancelled() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    permissions:
-      contents: read
-      packages: write
     strategy:
       fail-fast: false
       matrix:
         variant: [arcos, arcos-nvidia]
-    env:
-      IMAGE: ghcr.io/arcaneon/${{ matrix.variant }}
-      PUBLISH: ${{ github.event_name != 'pull_request' }}
-    steps:
-      - uses: actions/checkout@v7
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: ${{ matrix.variant }}
+    secrets: inherit
 
-      # One auth file that podman, skopeo and cosign all read.
-      - name: Log in to GHCR
-        run: |
-          mkdir -p ~/.docker
-          echo "REGISTRY_AUTH_FILE=${HOME}/.docker/config.json" >> "${GITHUB_ENV}"
-          echo "${{ github.token }}" |
-            podman login --authfile ~/.docker/config.json ghcr.io -u "${{ github.actor }}" --password-stdin
-
-      - name: Check inputs
-        id: inputs
-        env:
-          ARCOS_FORCE: ${{ github.event_name != 'schedule' }}
-        run: arcos/scripts/ci-inputs.sh ${{ matrix.variant }}
-
-      # The nvidia image is about 14 GB; the runner's preinstalled toolchains are in the way.
-      - name: Free disk space
-        if: steps.inputs.outputs.build == 'true'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache /usr/local/share/boost /usr/local/share/powershell
-          df -h /
-
-      # After the build, the image's package list is added as a label (dev.arcaneon.arcos.packages,
-      # gzip and base64), which ci-inputs.sh reads to check later runs for missing Fedora security
-      # fixes. It is added by a second build that is only `FROM` the image, so no step can run
-      # again: rebuilding with the extra label made the runner's podman rerun packages.sh. The list
-      # must describe the published layers, so the step fails if they changed anyway.
-      - name: Build
-        if: steps.inputs.outputs.build == 'true'
-        run: |
-          # ARCOS_REPO=copr installs from COPR; the local-repo build context stays empty.
-          mkdir -p "${RUNNER_TEMP}/no-rpms" "${RUNNER_TEMP}/empty"
-          podman build \
-            --build-context rpms="${RUNNER_TEMP}/no-rpms" \
-            --build-arg ARCOS_REPO=copr \
-            --build-arg VARIANT=${{ matrix.variant }} \
-            --build-arg BASE_IMAGE=${{ steps.inputs.outputs.base }} \
-            --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
-            --label dev.arcaneon.arcos.run=${{ github.run_id }} \
-            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
-            --label org.opencontainers.image.revision=${{ github.sha }} \
-            --label org.opencontainers.image.version=44.$(date -u +%Y%m%d) \
-            --tag "${IMAGE}:latest" \
-            arcos
-
-          layers() { podman image inspect --format '{{json .RootFS.Layers}}' "${IMAGE}:latest"; }
-          built=$(layers)
-          packages=$(podman run --rm "${IMAGE}:latest" \
-              rpm -qa --queryformat '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' |
-            sort | gzip -9n | base64 -w0)
-          echo "FROM ${IMAGE}:latest" |
-            podman build --label "dev.arcaneon.arcos.packages=${packages}" --tag "${IMAGE}:latest" \
-              --file - "${RUNNER_TEMP}/empty"
-          [[ "$(layers)" == "${built}" ]] ||
-            { echo "labelling changed the image's layers, so its package list may be wrong" >&2; exit 1; }
-
-      # Installed systems reject updates without a valid ArcOS signature, so the image is pushed
-      # under its commit tag first, and the tags they follow (latest, 44, the date) move to it only
-      # once its signature verifies. A signing failure or a key mismatch then never reaches them.
-      - name: Push
-        id: push
-        if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
-        run: |
-          podman push --digestfile "${RUNNER_TEMP}/digest" "${IMAGE}:latest" "${IMAGE}:sha-${GITHUB_SHA::7}"
-          echo "digest=$(cat "${RUNNER_TEMP}/digest")" >> "${GITHUB_OUTPUT}"
-
-      - uses: sigstore/cosign-installer@v4.1.2
-        if: steps.push.outcome == 'success'
-
-      # Legacy signature format (a sha256-<digest>.sig tag): containers/image, which bootc
-      # uses to enforce the signature policy, doesn't read cosign 3's new bundle format.
-      - name: Sign
-        if: steps.push.outcome == 'success'
-        env:
-          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
-          COSIGN_PASSWORD: ""
-        run: |
-          cosign sign --yes --key env://COSIGN_PRIVATE_KEY \
-            --new-bundle-format=false --use-signing-config=false \
-            "${IMAGE}@${{ steps.push.outputs.digest }}"
-
-      # With the public key the image ships (policy.json in build_files/system.sh points at it).
-      - name: Verify signature
-        if: steps.push.outcome == 'success'
-        run: |
-          cosign verify --key arcos/system_files/etc/pki/containers/arcos.pub \
-            "${IMAGE}@${{ steps.push.outputs.digest }}" > /dev/null
-
-      # Copied by digest, so every tag points at exactly the signed manifest.
-      - name: Publish
-        if: steps.push.outcome == 'success'
-        run: |
-          for tag in "44.$(date -u +%Y%m%d)" 44 latest; do
-            skopeo copy --preserve-digests \
-              "docker://${IMAGE}@${{ steps.push.outputs.digest }}" "docker://${IMAGE}:${tag}"
-          done
+  # arcos-rocm is built FROM arcos, so it waits for the arcos build above and uses whatever arcos
+  # is published by then (the previous one if this run's arcos build failed or was skipped).
+  build-rocm:
+    needs: build
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: arcos-rocm
+    secrets: inherit

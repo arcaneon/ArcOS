@@ -1,4 +1,5 @@
-# Image variants: arcos (ghcr.io/ublue-os/base-main) and arcos-nvidia (base-nvidia).
+# Image variants: arcos (ghcr.io/ublue-os/base-main), arcos-nvidia (base-nvidia) and arcos-rocm
+# (arcos plus AMD's ROCm, Containerfile.rocm).
 variant := "arcos-nvidia"
 
 # Registry the installed system updates from (`bootc upgrade`).
@@ -11,10 +12,18 @@ default:
 
 # Build an image variant from the local RPM repo (`just copr::rpms`); `bootc container lint` runs last
 build variant=variant:
-    podman build --pull=newer --build-context rpms=../copr/output/rpms \
+    #!/usr/bin/bash
+    set -euo pipefail
+    # arcos-rocm is built on top of localhost/arcos:latest, so build arcos first.
+    if [[ "{{ variant }}" == arcos-rocm ]]; then
+        exec podman build --pull=never --file Containerfile.rocm \
+            --build-arg BASE_IMAGE=localhost/arcos:latest \
+            --tag localhost/arcos-rocm:latest .
+    fi
+    exec podman build --pull=newer --build-context rpms=../copr/output/rpms \
         --build-arg ARCOS_REPO=local \
         --build-arg VARIANT={{ variant }} \
-        --build-arg BASE_IMAGE=$(scripts/base-image.sh {{ variant }}) \
+        --build-arg BASE_IMAGE="$(scripts/base-image.sh {{ variant }})" \
         --tag localhost/{{ variant }}:latest .
 
 # Build the graphical installer ISO (needs sudo: bootc-image-builder runs in rootful podman)

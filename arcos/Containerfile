@@ -1,6 +1,7 @@
-# ArcOS: Fedora Atomic (bootc) images. Two variants, built with `just build <variant>`:
+# ArcOS: Fedora Atomic (bootc) images, built with `just build <variant>`:
 #   arcos         from ghcr.io/ublue-os/base-main
 #   arcos-nvidia  from ghcr.io/ublue-os/base-nvidia (NVIDIA open kmods), plus the CUDA toolkit
+#   arcos-rocm    arcos plus AMD's ROCm, built by Containerfile.rocm on top of this image
 #
 # Each build step gets its own scratch context stage, so editing one step's script only
 # rebuilds that step and the ones after it.

@@ -1,9 +1,14 @@
 # ArcOS image
 
-The bootc image build for ArcOS, based on uBlue's `base-main` (`arcos`) and `base-nvidia`
-(`arcos-nvidia`, with the CUDA toolkit). Published as `ghcr.io/arcaneon/<variant>`.
+The bootc image build for ArcOS, in three variants published as `ghcr.io/arcaneon/<variant>`:
+
+- `arcos`, from uBlue's `base-main`: any GPU, without a compute stack;
+- `arcos-nvidia`, from uBlue's `base-nvidia`: the NVIDIA driver and the CUDA toolkit;
+- `arcos-rocm`: `arcos` plus AMD's ROCm from Fedora's packages, built on top of the `arcos`
+  image (`Containerfile.rocm`), so it adds a single layer.
 
 - `Containerfile`: one build step per script in `build_files/`, then `bootc container lint`.
+  `Containerfile.rocm` adds `build_files/rocm.sh` on top of an arcos image.
 - `system_files/`, `system_files_nvidia/`: files copied into the image.
 - `disk_config/`: bootc-image-builder configs for the installer ISO and VM disks.
 - `docs/`: user guides.
@@ -20,7 +25,7 @@ image (from the repo root):
 
 ```sh
 just copr::rpms
-just arcos::build arcos-nvidia   # or arcos
+just arcos::build arcos-nvidia   # or arcos; arcos-rocm after arcos
 just arcos::iso arcos-nvidia     # installer ISO, asks for sudo
 ```
 
@@ -29,12 +34,13 @@ Outputs land in `output/` (git-ignored).
 
 ## CI
 
-`.github/workflows/arcos.yml` checks both variants every 6 hours and rebuilds those whose
+`.github/workflows/arcos.yml` checks the variants every 6 hours and rebuilds those whose
 inputs changed since the published image (this directory, the `arcaneon/arcos` COPR repo, or
-the base image), or that miss a Fedora security fix. Each build upgrades to Fedora's current
-updates, except the kernel and the NVIDIA driver, which stay as the base built them.
-"Run workflow" on GitHub builds right away. CI installs ArcOS's packages from
-COPR instead of a local repo.
+the base image), or that miss a Fedora security fix. `arcos-rocm` follows `arcos` in the same
+run, so a new `arcos` brings a new `arcos-rocm`. The steps for one image are in `build.yml`.
+Each build upgrades to Fedora's current updates, except the kernel and the NVIDIA driver,
+which stay as the base built them. "Run workflow" on GitHub builds right away. CI installs
+ArcOS's packages from COPR instead of a local repo.
 
 Installed systems accept only images signed with `system_files/etc/pki/containers/arcos.pub`
 (the `ghcr.io/arcaneon` rule that `build_files/system.sh` adds to `policy.json`). CI pushes each
