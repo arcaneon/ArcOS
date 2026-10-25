@@ -12,6 +12,11 @@ kernel_before=$(rpm -q kernel-core)
 dnf5 -y upgrade --repo=fedora --repo=updates --setopt=install_weak_deps=False \
     --exclude='kernel*,kmod-nvidia*,nvidia-driver*,nvidia-kmod*,libnvidia*'
 
+# Upgrading openssh-server runs its Fedora 38 host-key migration, which leaves a marker file in
+# /var that bootc lint rejects (a fresh install doesn't create it). Without the marker,
+# ssh-host-keys-migration.service makes the same check when sshd first starts.
+rm -f /var/lib/.ssh-host-keys-migration
+
 # No toolbox/distrobox workflow on ArcOS.
 dnf5 -y remove toolbox distrobox
 
