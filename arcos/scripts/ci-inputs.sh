@@ -7,7 +7,7 @@
 #
 # A build is also needed when Fedora has security fixes the published image doesn't have
 # (scripts/security-updates.py). That check reads the image's package list from its
-# dev.arcaneon.arcos.packages label (gzip and base64, written by the Build step in arcos.yml),
+# dev.arcaneon.arcos.packages label (gzip and base64, written by the Rechunk step in build.yml),
 # which `skopeo inspect --config` fetches without the image's layers. An image without the label
 # (built before it existed) is rebuilt.
 #
