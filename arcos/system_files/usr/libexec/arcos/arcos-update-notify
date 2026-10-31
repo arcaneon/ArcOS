@@ -1,0 +1,27 @@
+#!/usr/bin/bash
+# Run by arcos-update-notify.service at every graphical session start and, through
+# arcos-update-notify.path, whenever /run/ostree/staged-deployment changes. Tells the user
+# once about each deployment rpm-ostreed-automatic stages, so a newer build replacing one
+# that's already staged is announced too.
+set -euo pipefail
+
+staged=/run/ostree/staged-deployment
+# Lives as long as the boot, like the staged deployment.
+notified="${XDG_RUNTIME_DIR}/arcos-update-notified"
+
+if [[ ! -e "${staged}" ]]; then
+    # Finalized or cleaned up. If the same deployment is staged again, announce it again.
+    rm -f "${notified}"
+    exit 0
+fi
+
+# At session start, the Caelestia shell, which shows notifications, may not be up yet.
+gdbus wait --session --timeout 60 org.freedesktop.Notifications
+
+# The file names the staged deployment, so its hash changes whenever another one is staged.
+id=$(sha256sum < "${staged}")
+[[ -e "${notified}" && "$(< "${notified}")" == "${id}" ]] && exit 0
+
+notify-send --app-name=ArcOS --icon=system-software-update "New OS available" \
+    "The update is downloaded. Restart to apply it."
+printf '%s\n' "${id}" > "${notified}"

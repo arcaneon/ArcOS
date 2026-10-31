@@ -49,7 +49,7 @@ systemctl enable tailscaled.service
 
 # Session services for every user: the polkit password dialog and the update notification.
 systemctl --global enable hyprpolkitagent.service
-systemctl --global enable arcos-update-notify.path
+systemctl --global enable arcos-update-notify.path arcos-update-notify.service
 
 # Secure Boot (docs/security/secure-boot.md). fwupd fetches LVFS metadata daily, so firmware
 # trust-list updates (Microsoft's 2023 CAs, dbx revocations) are offered (SB-5).
