@@ -31,6 +31,7 @@ end
 
 -- ArcOS's variables, then the user's, on top of Caelestia's.
 local vars = require("variables")
+local scheme = require("scheme.current")
 local arcos_vars = {
     terminal                = "uwsm app -- foot",
     browser                 = "uwsm app -- app.zen_browser.zen.desktop",
@@ -38,6 +39,10 @@ local arcos_vars = {
     audioSettings           = "uwsm app -- pavucontrol",
     cursorTheme             = "Adwaita",
     sleepGestureCmd         = "systemctl suspend",
+
+    -- The focused window's border is the scheme's secondary colour (purple in ArcOS's
+    -- scheme), not Caelestia's primary.
+    activeWindowBorderColour = "rgba(" .. scheme.secondary .. "e6)",
 
     -- ArcOS keybinding table (REQUIREMENTS.md §8); Caelestia's other bindings stay.
     kbTerminal              = "SUPER + Return",
