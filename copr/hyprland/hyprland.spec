@@ -8,7 +8,7 @@
 
 Name:           hyprland
 Version:        0.56.2
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Dynamic tiling Wayland compositor
 
 # Hyprland: BSD-3-Clause; bundled glaze (header-only, used by hyprpm/start-hyprland): MIT
@@ -22,7 +22,7 @@ BuildRequires:  gcc-c++
 BuildRequires:  glslang-devel
 BuildRequires:  hyprwayland-scanner-devel >= 0.3.10
 BuildRequires:  hyprwire-devel
-BuildRequires:  lua5.5-devel
+BuildRequires:  pkgconfig(lua) >= 5.5
 BuildRequires:  udis86-devel >= 1.7.2
 BuildRequires:  pkgconfig(aquamarine) >= 0.9.3
 BuildRequires:  pkgconfig(cairo)
@@ -127,6 +127,9 @@ rm -rf %{buildroot}%{_includedir}/glaze %{buildroot}%{_datadir}/glaze %{buildroo
 %{_datadir}/pkgconfig/hyprland.pc
 
 %changelog
+* Wed Nov 11 2026 Christoph Pracht - 0.56.2-3
+- Build against Fedora's Lua 5.5 (lua-devel) instead of lua5.5
+
 * Sun Oct 18 2026 Christoph Pracht - 0.56.2-2
 - Rebuild against aquamarine 0.15.1 (the -1 build linked an older libaquamarine)
 

@@ -1,6 +1,5 @@
 # ArcOS's packages (<name>/<name>.spec) in build order: each one may build-depend on the
 # ones before it. Read by scripts/build-rpms.sh (local builds) and scripts/copr-submit.sh (CI).
-lua5.5
 hyprutils
 hyprwayland-scanner
 hyprland-protocols

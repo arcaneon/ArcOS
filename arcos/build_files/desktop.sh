@@ -65,7 +65,7 @@ dnf5 -y install \
 
 # Fedora ships older hyprutils/hyprlang/hyprcursor/hyprgraphics and quickshell; ours must win.
 dnf5 repoquery --installed --qf '%{name}-%{evr} %{from_repo}\n' \
-    hyprland aquamarine hyprutils hyprlang hyprcursor hyprgraphics hyprwire lua5.5 \
+    hyprland aquamarine hyprutils hyprlang hyprcursor hyprgraphics hyprwire \
     hyprtoolkit hyprland-guiutils hyprpicker xdg-desktop-portal-hyprland uwsm hyprpolkitagent \
     quickshell m3shapes libcava python3-materialyoucolor caelestia-cli caelestia-shell \
     qtengine darkly gpu-screen-recorder papirus-folders \
