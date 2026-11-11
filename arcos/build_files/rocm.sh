@@ -12,6 +12,9 @@ dnf5 -y install --repo=fedora --repo=updates --setopt=install_weak_deps=False \
     rocm-hip-devel rocm-runtime-devel hipcc rocminfo rocm-smi \
     rocblas-devel hipblas-devel rocm-opencl
 
+# ROCm's environment (system_files_rocm): hipcc's link fix.
+cp -avf /ctx/system_files_rocm/. /
+
 # arcos's kernel stays as it is; nothing here may change it.
 [[ "$(rpm -q kernel-core)" == "${kernel_before}" ]] || { echo "kernel changed during build" >&2; exit 1; }
 
