@@ -26,7 +26,7 @@ scripts=$(realpath "$(dirname "$0")")
 base=$("${scripts}/base-image.sh" "${variant}")
 
 digest=$(skopeo inspect --format '{{.Digest}}' "docker://${base}")
-copr_repo=$(curl -fsSL https://download.copr.fedorainfracloud.org/results/arcaneon/arcos/fedora-44-x86_64/repodata/repomd.xml | sha256sum)
+copr_repo=$(curl -fsSL https://download.copr.fedorainfracloud.org/results/arcaneon/arcos/fedora-45-x86_64/repodata/repomd.xml | sha256sum)
 tree=$(git rev-parse HEAD:arcos)
 inputs=$(printf '%s\n' "${base}@${digest}" "${copr_repo}" "${tree}" | sha256sum | cut -d' ' -f1)
 published=$(skopeo inspect --format "{{index .Labels \"${label}\"}}" "${image}" 2>/dev/null || true)
@@ -49,7 +49,7 @@ security_fixes() {
     podman run --rm --pull=newer \
         --volume "$1:/run/packages.txt:ro,z" \
         --volume "${scripts}/security-updates.py:/run/security-updates.py:ro,z" \
-        registry.fedoraproject.org/fedora:44 \
+        registry.fedoraproject.org/fedora:45 \
         sh -c 'dnf5 -q -y install python3-rpm > /dev/null && python3 /run/security-updates.py /run/packages.txt'
 }
 

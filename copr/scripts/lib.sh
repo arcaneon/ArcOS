@@ -1,6 +1,6 @@
 # Shared by build-rpms.sh and copr-submit.sh (sourced, inside the builder container).
 
-# Prints a spec's source package name-version-release, e.g. hyprland-0.56.2-1.fc44.
+# Prints a spec's source package name-version-release, e.g. hyprland-0.56.2-1.fc45.
 spec_nvr() {
     rpmspec -q --srpm --qf '%{name}-%{version}-%{release}\n' "$1"
 }

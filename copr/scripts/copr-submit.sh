@@ -6,7 +6,7 @@
 # build before going on, since later packages may build-depend on it. So a changed spec is
 # rebuilt once its Version or Release changes.
 #
-# Runs in the same fedora:44 container as build-rpms.sh. COPR credentials come from
+# Runs in the same fedora:45 container as build-rpms.sh. COPR credentials come from
 # ${COPR_CONFIG:-~/.config/copr} (the file from https://copr.fedorainfracloud.org/api/).
 #
 # Usage: scripts/copr-submit.sh [--dry-run] [package...]
@@ -33,7 +33,7 @@ shift
 source /copr/scripts/lib.sh
 
 project=${COPR_PROJECT:-arcaneon/arcos}
-chroot=fedora-44-x86_64
+chroot=fedora-45-x86_64
 dry_run=false
 if [[ "${1:-}" == --dry-run ]]; then
     dry_run=true
@@ -45,7 +45,7 @@ if [[ $# -eq 0 ]]; then
 fi
 
 # Prints the [epoch:]version-release of a package's latest succeeded COPR build, or nothing.
-# COPR leaves out the dist tag (.fc44).
+# COPR leaves out the dist tag (.fc45).
 copr_built() {
     curl -fsS --get "https://copr.fedorainfracloud.org/api_3/package" \
         --data-urlencode "ownername=${project%/*}" \

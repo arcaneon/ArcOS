@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Builds ArcOS's RPMs from copr/<name>/<name>.spec into copr/output/rpms, a dnf repo the
-# image build consumes. Runs in a fedora:44 container. Packages are built in the order given
+# image build consumes. Runs in a fedora:45 container. Packages are built in the order given
 # (default: all of packages.txt), and each one can build-depend on the ones before it. A
 # package whose current name-version-release is already in the repo is skipped.
 #

@@ -1,4 +1,4 @@
-# Cursor theme format and library used by Hyprland. Fedora 44 ships 0.1.11 (built against
+# Cursor theme format and library used by Hyprland. Fedora 45 ships 0.1.11 (built against
 # the old hyprlang); this rebuild tracks our hyprlang.
 
 Name:           hyprcursor

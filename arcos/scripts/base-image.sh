@@ -5,8 +5,8 @@
 #
 # Usage: scripts/base-image.sh arcos|arcos-nvidia|arcos-rocm
 case "${1:-}" in
-arcos) echo ghcr.io/ublue-os/base-main:44 ;;
-arcos-nvidia) echo ghcr.io/ublue-os/base-nvidia:44 ;;
-arcos-rocm) echo ghcr.io/arcaneon/arcos:44 ;;
+arcos) echo ghcr.io/ublue-os/base-main:45 ;;
+arcos-nvidia) echo ghcr.io/ublue-os/base-nvidia:45 ;;
+arcos-rocm) echo ghcr.io/arcaneon/arcos:45 ;;
 *) echo "variant must be arcos, arcos-nvidia or arcos-rocm, got '${1:-}'" >&2; exit 1 ;;
 esac

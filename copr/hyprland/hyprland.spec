@@ -1,4 +1,4 @@
-# Hyprland compositor, ArcOS's desktop. Not packaged in Fedora 44.
+# Hyprland compositor, ArcOS's desktop. Not packaged in Fedora 45.
 
 # Commit of the v%%{version} tag; Hyprland embeds it in `hyprctl version`.
 %global commit efb50993780079460b0cbed1363e2166a2de1d9f

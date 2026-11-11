@@ -118,7 +118,7 @@ jobs:
               --label org.opencontainers.image.title=${{ inputs.variant }} \
               --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
               --label org.opencontainers.image.revision=${{ github.sha }} \
-              --label org.opencontainers.image.version=44.$(date -u +%Y%m%d) \
+              --label org.opencontainers.image.version=45.$(date -u +%Y%m%d) \
               --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
               --label dev.arcaneon.arcos.run=${{ github.run_id }} \
               --label "dev.arcaneon.arcos.packages=$(< "${RUNNER_TEMP}/packages")" \
@@ -126,7 +126,7 @@ jobs:
           df -h /
 
       # Installed systems reject updates without a valid ArcOS signature, so the image is pushed
-      # under its commit tag first, and the tags they follow (latest, 44, the date) move to it only
+      # under its commit tag first, and the tags they follow (latest, 45, the date) move to it only
       # once its signature verifies. A signing failure or a key mismatch then never reaches them.
       # --preserve-digests pushes Rechunk's manifest byte for byte, layer annotations included.
       - name: Push
@@ -160,7 +160,7 @@ jobs:
       - name: Publish
         if: steps.push.outcome == 'success'
         run: |
-          for tag in "44.$(date -u +%Y%m%d)" 44 latest; do
+          for tag in "45.$(date -u +%Y%m%d)" 45 latest; do
             skopeo copy --preserve-digests \
               "docker://${IMAGE}@${{ steps.push.outputs.digest }}" "docker://${IMAGE}:${tag}"
           done

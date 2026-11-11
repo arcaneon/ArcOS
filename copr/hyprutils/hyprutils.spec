@@ -1,4 +1,4 @@
-# Shared utility library of the Hyprland stack. Fedora 44 ships 0.7.1; Hyprland 0.56 needs >= 0.14.
+# Shared utility library of the Hyprland stack. Fedora 45 ships 0.7.1; Hyprland 0.56 needs >= 0.14.
 
 Name:           hyprutils
 Version:        0.14.2

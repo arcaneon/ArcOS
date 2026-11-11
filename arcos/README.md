@@ -45,7 +45,7 @@ ArcOS's packages from COPR instead of a local repo.
 Installed systems accept only images signed with `system_files/etc/pki/containers/arcos.pub`
 (the `ghcr.io/arcaneon` rule that `build_files/system.sh` adds to `policy.json`). CI pushes each
 build under its `sha-` tag, signs it, verifies the signature with that key, and only then moves
-`latest`, `44` and the date tag to it.
+`latest`, `45` and the date tag to it.
 
 ## Security defaults
 

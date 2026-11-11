@@ -368,7 +368,7 @@ procedure. Generate a new backup key, and ship it in the next image.
 publish, pin the last known-good digest or version, rebuild, and publish an advisory that tells
 affected users to roll back (`rpm-ostree rollback`) and which credentials to rotate.
 
-**Broken update.** Point `latest` and `44` back at the last good digest, then fix forward.
+**Broken update.** Point `latest` and `45` back at the last good digest, then fix forward.
 
 ## 8. Exceptions
 

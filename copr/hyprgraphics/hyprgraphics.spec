@@ -1,4 +1,4 @@
-# Image loading and rendering helpers for Hyprland. Fedora 44 ships 0.1.5; Hyprland 0.56
+# Image loading and rendering helpers for Hyprland. Fedora 45 ships 0.1.5; Hyprland 0.56
 # needs >= 0.5.1.
 
 Name:           hyprgraphics

@@ -1,5 +1,5 @@
 # Parser for Hyprland's classic config language, still used by the portal and hypr* tools.
-# Fedora 44 ships 0.6.4; Hyprland 0.56 needs >= 0.6.7.
+# Fedora 45 ships 0.6.4; Hyprland 0.56 needs >= 0.6.7.
 
 Name:           hyprlang
 Version:        0.6.8
