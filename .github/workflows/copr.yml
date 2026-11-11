@@ -1,9 +1,10 @@
 # Builds ArcOS's packages (copr/) in the arcaneon/arcos COPR.
 #
 # copr/scripts/copr-submit.sh submits every package whose name-version-release has no
-# succeeded COPR build yet, in build order (copr/packages.txt), and waits for each build. So
-# a changed spec is rebuilt once its Version or Release is bumped, and re-running this is
-# harmless. The scheduled arcos.yml waits while this runs, then picks up the new packages.
+# succeeded build in the COPR's Fedora chroot yet, in build order (copr/packages.txt), and
+# waits for each build. So a changed spec is rebuilt once its Version or Release is bumped,
+# every package once ArcOS moves to a new Fedora release, and re-running this is harmless.
+# The scheduled arcos.yml waits while this runs, then picks up the new packages.
 #
 # arc-shell/ is watched too: its package (not written yet) will take its version from the
 # last commit touching arc-shell/, so every change there becomes a new COPR build.

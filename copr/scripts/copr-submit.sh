@@ -1,10 +1,10 @@
 #!/usr/bin/bash
 # Builds ArcOS's packages in the arcaneon/arcos COPR (run by .github/workflows/copr.yml).
 # Goes through the packages in build order (default: all of packages.txt). A package whose
-# current name-version-release has no succeeded build in the COPR yet gets its SRPM made
-# here, with the same sources as a local build, and is submitted. The script waits for each
-# build before going on, since later packages may build-depend on it. So a changed spec is
-# rebuilt once its Version or Release changes.
+# current name-version-release has no succeeded build in the COPR's chroot yet gets its SRPM
+# made here, with the same sources as a local build, and is submitted. The script waits for
+# each build before going on, since later packages may build-depend on it. So a changed spec
+# is rebuilt once its Version or Release changes, and every package once the chroot changes.
 #
 # Runs in the same fedora:45 container as build-rpms.sh. COPR credentials come from
 # ${COPR_CONFIG:-~/.config/copr} (the file from https://copr.fedorainfracloud.org/api/).
@@ -44,15 +44,17 @@ if [[ $# -eq 0 ]]; then
     set -- "${packages[@]}"
 fi
 
-# Prints the [epoch:]version-release of a package's latest succeeded COPR build, or nothing.
-# COPR leaves out the dist tag (.fc45).
+# Prints the [epoch:]version-release of a package's latest succeeded COPR build, or nothing
+# when there is none or it wasn't built for ${chroot} (a build from before a Fedora release
+# move). COPR leaves out the dist tag (.fc45).
 copr_built() {
     curl -fsS --get "https://copr.fedorainfracloud.org/api_3/package" \
         --data-urlencode "ownername=${project%/*}" \
         --data-urlencode "projectname=${project#*/}" \
         --data-urlencode "packagename=$1" \
         --data-urlencode "with_latest_succeeded_build=True" 2>/dev/null |
-        jq -r '.builds.latest_succeeded.source_package.version // empty' || true
+        jq -r --arg chroot "${chroot}" '.builds.latest_succeeded |
+            select(.chroots | index($chroot)) | .source_package.version // empty' || true
 }
 
 for pkg in "$@"; do
