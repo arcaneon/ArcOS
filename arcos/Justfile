@@ -14,13 +14,14 @@ default:
 build variant=variant:
     #!/usr/bin/bash
     set -euo pipefail
+    # --no-hostname: the build removes /etc/hostname (build_files/system.sh).
     # arcos-rocm is built on top of localhost/arcos:latest, so build arcos first.
     if [[ "{{ variant }}" == arcos-rocm ]]; then
-        exec podman build --pull=never --file Containerfile.rocm \
+        exec podman build --pull=never --no-hostname --file Containerfile.rocm \
             --build-arg BASE_IMAGE=localhost/arcos:latest \
             --tag localhost/arcos-rocm:latest .
     fi
-    exec podman build --pull=newer --build-context rpms=../copr/output/rpms \
+    exec podman build --pull=newer --no-hostname --build-context rpms=../copr/output/rpms \
         --build-arg ARCOS_REPO=local \
         --build-arg VARIANT={{ variant }} \
         --build-arg BASE_IMAGE="$(scripts/base-image.sh {{ variant }})" \

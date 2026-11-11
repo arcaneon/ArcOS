@@ -71,8 +71,9 @@ jobs:
           fi
 
           # ARCOS_REPO=copr installs from COPR; the local-repo build context stays empty.
+          # --no-hostname: the build removes /etc/hostname (arcos/build_files/system.sh).
           mkdir -p "${RUNNER_TEMP}/no-rpms"
-          podman build \
+          podman build --no-hostname \
             --file "${containerfile}" \
             --build-context rpms="${RUNNER_TEMP}/no-rpms" \
             --build-arg ARCOS_REPO=copr \

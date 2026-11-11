@@ -15,7 +15,9 @@ dnf5 -y install --repo=fedora --repo=updates --setopt=install_weak_deps=False \
 # arcos's kernel stays as it is; nothing here may change it.
 [[ "$(rpm -q kernel-core)" == "${kernel_before}" ]] || { echo "kernel changed during build" >&2; exit 1; }
 
-# Build leftovers, as in system.sh: dnf state, and /run except what podman mounts.
+# Build leftovers, as in system.sh: dnf state, /run except what podman mounts, and /etc/hostname
+# (which arcos images built before system.sh removed it still have).
 dnf5 clean all
 rm -rf /tmp/* /var/tmp/* /var/lib/dnf/repos
 find /run -mindepth 1 -maxdepth 1 ! -name .containerenv ! -name secrets ! -name systemd -exec rm -rf {} +
+rm -f /etc/hostname

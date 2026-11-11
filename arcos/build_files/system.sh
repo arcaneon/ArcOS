@@ -80,3 +80,9 @@ fi
 dnf5 clean all
 rm -rf /tmp/* /var/tmp/* /var/lib/dnf/repos
 find /run -mindepth 1 -maxdepth 1 ! -name .containerenv ! -name secrets ! -name systemd -exec rm -rf {} +
+# No /etc/hostname, not even an empty one: the installer (Anaconda) writes the host name it asks
+# for only if the image has none, and otherwise drops it. The podman on CI's runners leaves an
+# empty one behind, the mount point for the file it mounts into build steps. Images are built
+# with --no-hostname (Justfile, build.yml), so here it's a plain file that can go; without the
+# flag, this fails with "Device or resource busy".
+rm -f /etc/hostname
