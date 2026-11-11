@@ -17,6 +17,12 @@ autopart --type=plain --fstype=ext4 --encrypted --nohome
 %post
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry @TARGET_IMAGE@
 
+# The clock. Without `timezone --utc`, Anaconda records the hardware clock as local time, but
+# firmware keeps UTC, so the clock ran off by the UTC offset. And Anaconda turns time sync off
+# when there's no network during the install, which left nothing to correct it.
+printf '0.0 0 0.0\\n0\\nUTC\\n' > /etc/adjtime
+systemctl enable chronyd.service
+
 # Secure Boot (docs/security/secure-boot.md, SB-2): queue the key that signs the NVIDIA modules
 # as a MOK. At the first boot, shim's MokManager waits for Enroll MOK, Continue, Yes and the
 # password "universalblue" (as in uBlue's `ujust enroll-secure-boot-key`).
