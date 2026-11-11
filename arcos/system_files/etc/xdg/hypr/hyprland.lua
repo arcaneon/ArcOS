@@ -76,6 +76,38 @@ hl.monitor({
 require("hyprland.env")
 require("hyprland.general")
 require("hyprland.input")
+
+-- The keyboard layout chosen in the installer, instead of Caelestia's "us". systemd-localed
+-- keeps it (`localectl set-x11-keymap`) in 00-keyboard.conf, or in vconsole.conf as XKB*= lines.
+-- hypr-user.lua, loaded last, can still set its own.
+do
+    local function read(path)
+        local f = io.open(path, "r")
+        if not f then return "" end
+        local text = f:read("a")
+        f:close()
+        return text
+    end
+    local xorg = read("/etc/X11/xorg.conf.d/00-keyboard.conf")
+    local vconsole = read("/etc/vconsole.conf")
+    local function xkb(option, key)
+        return xorg:match('Option%s+"' .. option .. '"%s+"([^"]*)"')
+            or vconsole:match("%f[%w]" .. key .. '="?([^"\n]*)')
+            or ""
+    end
+    local layout = xkb("XkbLayout", "XKBLAYOUT")
+    if layout ~= "" then
+        hl.config({
+            input = {
+                kb_layout  = layout,
+                kb_variant = xkb("XkbVariant", "XKBVARIANT"),
+                kb_model   = xkb("XkbModel", "XKBMODEL"),
+                kb_options = xkb("XkbOptions", "XKBOPTIONS"),
+            },
+        })
+    end
+end
+
 require("hyprland.misc")
 require("hyprland.animations")
 require("hyprland.decoration")
