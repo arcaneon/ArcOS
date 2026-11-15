@@ -5,6 +5,16 @@ set -xeuo pipefail
 
 kernel_before=$(rpm -q kernel-core)
 
+if [[ "${VARIANT}" == arcos-nvidia ]]; then
+    # uBlue's base-nvidia installs nvidia-xconfig, which pulls in NVIDIA's X driver and the Xorg
+    # server. ArcOS only runs Wayland sessions, and X11 apps use Xwayland, a separate package.
+    # Upgrading xorg-x11-server-common puts /var/lib/xkb/README.compiled in /var, which bootc
+    # lint rejects, so this runs before the upgrade below. hyprland.lua then reads the installer's
+    # keymap from /etc/vconsole.conf (no /etc/X11/xorg.conf.d without Xorg), as on arcos.
+    dnf5 -y remove nvidia-xconfig xorg-x11-nvidia xorg-x11-server-Xorg xorg-x11-server-common \
+        xorg-x11-drv-libinput
+fi
+
 # Fedora's current updates, so security fixes don't wait for the next base image. Only Fedora's
 # own repos and no weak dependencies: this upgrades what the base ships and adds nothing. The
 # kernel and the NVIDIA driver stay as the base built them (scripts/security-updates.py skips
