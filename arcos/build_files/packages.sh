@@ -19,8 +19,17 @@ fi
 # own repos and no weak dependencies: this upgrades what the base ships and adds nothing. The
 # kernel and the NVIDIA driver stay as the base built them (scripts/security-updates.py skips
 # the same packages).
+#
+# Fedora's atomic images keep SELinux's policy store in /etc/selinux (semanage.conf's store-root),
+# but selinux-policy-targeted installs its modules into /var/lib/selinux. Left there, they'd fail
+# bootc lint, and the package's own policy rebuild would use the old modules in /etc/selinux, so
+# a policy update would be lost. While the upgrade runs, /var/lib/selinux points at /etc/selinux:
+# the new modules replace the old ones in the store in use, next to the local modules.
+grep -qx 'store-root=/etc/selinux' /etc/selinux/semanage.conf
+ln -sT ../../etc/selinux /var/lib/selinux
 dnf5 -y upgrade --repo=fedora --repo=updates --setopt=install_weak_deps=False \
     --exclude='kernel*,kmod-nvidia*,nvidia-driver*,nvidia-kmod*,libnvidia*'
+rm /var/lib/selinux
 
 # Upgrading openssh-server runs its Fedora 38 host-key migration, which leaves a marker file in
 # /var that bootc lint rejects (a fresh install doesn't create it). Without the marker,
