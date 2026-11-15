@@ -1,4 +1,4 @@
-# Builds one ArcOS image variant and, outside pull requests, publishes it signed to
+# Builds one ArcOS image variant and, on master, publishes it signed to
 # ghcr.io/arcaneon/<variant>. Called by arcos.yml once per variant.
 #
 # arcos and arcos-nvidia build from uBlue's base images (arcos/Containerfile). arcos-rocm builds
@@ -25,7 +25,10 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/arcaneon/${{ inputs.variant }}
-      PUBLISH: ${{ github.event_name != 'pull_request' }}
+      # Pull requests, and "Run workflow" on another branch, build without publishing. This guards
+      # against mistakes, not attackers: a run uses its own branch's copy of this file, so a branch
+      # can change the line (docs/security/audit-2026-10.md, A-08).
+      PUBLISH: ${{ github.ref == 'refs/heads/master' }}
     steps:
       - uses: actions/checkout@v7
 

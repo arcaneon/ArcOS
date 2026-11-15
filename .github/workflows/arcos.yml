@@ -6,8 +6,9 @@
 # uBlue base image) changed since the published image, or if Fedora has security fixes the
 # published image doesn't have (arcos/scripts/ci-inputs.sh). Each build upgrades to Fedora's
 # current updates, so a Fedora security fix reaches the image within about 6 hours, plus
-# GitHub's delay in starting scheduled runs. "Run workflow" builds and publishes right away,
-# changed or not. Pull requests touching arcos/ build without publishing.
+# GitHub's delay in starting scheduled runs. "Run workflow" on master builds and publishes right
+# away, changed or not; on another branch it only builds. Pull requests touching arcos/ build
+# without publishing.
 name: arcos
 
 on:
