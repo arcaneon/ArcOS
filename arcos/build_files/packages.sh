@@ -24,8 +24,10 @@ fi
 # but selinux-policy-targeted installs its modules into /var/lib/selinux. Left there, they'd fail
 # bootc lint, and the package's own policy rebuild would use the old modules in /etc/selinux, so
 # a policy update would be lost. While the upgrade runs, /var/lib/selinux points at /etc/selinux:
-# the new modules replace the old ones in the store in use, next to the local modules.
+# the new modules replace the old ones in the store in use, next to the local modules. The base
+# images ship /var empty but for /var/tmp, so /var/lib may not exist yet.
 grep -qx 'store-root=/etc/selinux' /etc/selinux/semanage.conf
+mkdir -p /var/lib
 ln -sT ../../etc/selinux /var/lib/selinux
 dnf5 -y upgrade --repo=fedora --repo=updates --setopt=install_weak_deps=False \
     --exclude='kernel*,kmod-nvidia*,nvidia-driver*,nvidia-kmod*,libnvidia*'
