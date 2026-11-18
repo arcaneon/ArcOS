@@ -14,9 +14,9 @@ be empty).
 
 ## 0. Short folder names
 
-The first image still creates `~/Documents`, `~/Pictures` and so on at the first login. Point
-the XDG folders at the short names instead (`$HOME/` means "none": Desktop, Templates and
-Public aren't created):
+ArcOS creates `~/Documents`, `~/Pictures` and so on at the first login, and bookmarks them in
+Files. Point the XDG folders at the short names instead (`$HOME/` means "none": Desktop,
+Templates and Public aren't created):
 
 ```bash
 cat > ~/.config/user-dirs.dirs <<'EOF'
@@ -29,6 +29,7 @@ XDG_DOWNLOAD_DIR="$HOME/downloads"
 XDG_DESKTOP_DIR="$HOME/"
 XDG_TEMPLATES_DIR="$HOME/"
 XDG_PUBLICSHARE_DIR="$HOME/"
+XDG_PROJECTS_DIR="$HOME/code"
 EOF
 
 # Caelestia (screenshots, recordings, wallpapers) reads only these environment variables.
@@ -39,8 +40,13 @@ XDG_VIDEOS_DIR=${HOME}/vids
 EOF
 
 # Swap the default folders for the short ones (rmdir only removes empty folders).
-rmdir ~/Desktop ~/Documents ~/Downloads ~/Music ~/Pictures ~/Public ~/Templates ~/Videos 2>/dev/null
-mkdir -p ~/docs ~/pics ~/vids ~/music ~/downloads
+rmdir ~/Desktop ~/Documents ~/Downloads ~/Music ~/Pictures ~/Projects ~/Public ~/Templates \
+    ~/Videos 2>/dev/null
+mkdir -p ~/docs ~/pics ~/vids ~/music ~/downloads ~/code
+
+# Files' sidebar bookmarks still point at the default folders. Without the file, the next login
+# bookmarks the short ones.
+rm -f ~/.config/gtk-3.0/bookmarks
 ```
 
 Log out and back in (`Super+Shift+E`, then log in at the text prompt) so the session picks up

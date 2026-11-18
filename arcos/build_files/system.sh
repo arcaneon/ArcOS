@@ -51,6 +51,13 @@ systemctl enable tailscaled.service
 systemctl --global enable hyprpolkitagent.service
 systemctl --global enable arcos-update-notify.path arcos-update-notify.service
 
+# The standard home folders (Documents, Downloads, Music, ...). xdg-user-dirs creates them at a
+# user's first login; Fedora's preset enables its service. Files (Nautilus) lists only bookmarks
+# in its sidebar, and xdg-user-dirs-gtk's helper bookmarks the folders for a user who has no
+# bookmarks yet. Only GNOME's session starts the helper, so here every session does. It also
+# offers to rename the folders after a language change.
+systemctl --global add-wants graphical-session.target user-dirs-update-gtk.service
+
 # Secure Boot (docs/security/secure-boot.md). fwupd fetches LVFS metadata daily, so firmware
 # trust-list updates (Microsoft's 2023 CAs, dbx revocations) are offered (SB-5).
 systemctl enable fwupd-refresh.timer

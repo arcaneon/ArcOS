@@ -43,6 +43,7 @@ dnf5 -y install \
     keyd \
     tailscale \
     nautilus \
+    xdg-user-dirs-gtk \
     yazi \
     btop \
     fuse-libs \
