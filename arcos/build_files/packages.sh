@@ -26,12 +26,38 @@ fi
 # a policy update would be lost. While the upgrade runs, /var/lib/selinux points at /etc/selinux:
 # the new modules replace the old ones in the store in use, next to the local modules. The base
 # images ship /var empty but for /var/tmp, so /var/lib may not exist yet.
+#
+# rpm-ostree, which composes the base images, also edits the policy's path aliases
+# (file_contexts.subs_dist): it turns the package's "/var/home /home" around, because home
+# directories are labelled as /var/home there (useradd's HOME, which file_contexts.homedirs is
+# generated from), and adds aliases of its own. The file isn't a config file, so an upgrade
+# replaces it with the package's, and every path in a home directory then looks up as default_t.
+# The edits are the aliases the base's file has and the package's doesn't: they go back in, and
+# the package's /var/home alias goes out.
 grep -qx 'store-root=/etc/selinux' /etc/selinux/semanage.conf
+subs_dist=/etc/selinux/targeted/contexts/files/file_contexts.subs_dist
+cp "${subs_dist}" /tmp/subs_dist.base
 mkdir -p /var/lib
 ln -sT ../../etc/selinux /var/lib/selinux
 dnf5 -y upgrade --repo=fedora --repo=updates --setopt=install_weak_deps=False \
     --exclude='kernel*,kmod-nvidia*,nvidia-driver*,nvidia-kmod*,libnvidia*'
 rm /var/lib/selinux
+if ! cmp -s "${subs_dist}" /tmp/subs_dist.base; then
+    edits=$(grep -v -e '^#' -e '^$' /tmp/subs_dist.base | grep -vxFf "${subs_dist}")
+    sed -i -E '\|^/var/home[[:space:]]+/home$|d' "${subs_dist}"
+    printf '%s\n' "# rpm-ostree's edits, kept from the base image (ArcOS build_files/packages.sh)" \
+        "${edits}" >> "${subs_dist}"
+fi
+rm /tmp/subs_dist.base
+[[ "$(matchpathcon -n -m dir /var/home/user)" == *:user_home_dir_t:* ]]
+[[ "$(matchpathcon -n -m dir /var/home)" == *:home_root_t:* ]]
+
+# The upgrade also re-creates the /var/lib directories its packages own (containers-common's
+# /var/lib/containers/sigstore, fwupd's /var/lib/fwupd). Each has a tmpfiles.d entry that creates
+# it at boot, but a parent no package owns (/var/lib/containers) has none, and bootc lint rejects
+# it. Empty directories hold nothing to lose, so they all go, as in the base image. A file the
+# upgrade leaves here still fails lint: it may need more than removing, as the SELinux modules did.
+find /var/lib -mindepth 1 -depth -type d -empty -delete
 
 # Upgrading openssh-server runs its Fedora 38 host-key migration, which leaves a marker file in
 # /var that bootc lint rejects (a fresh install doesn't create it). Without the marker,
