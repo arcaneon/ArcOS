@@ -21,6 +21,8 @@ cp -avf /ctx/system_files_rocm/. /
 # Build leftovers, as in system.sh: dnf state, /run except what podman mounts, and /etc/hostname
 # (which arcos images built before system.sh removed it still have).
 dnf5 clean all
-rm -rf /tmp/* /var/tmp/* /var/lib/dnf/repos
+rm -rf /var/lib/dnf/repos
+find /tmp /var/tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 find /run -mindepth 1 -maxdepth 1 ! -name .containerenv ! -name secrets ! -name systemd -exec rm -rf {} +
+[[ ! -d /run/systemd ]] || find /run/systemd -mindepth 1 -maxdepth 1 ! -name resolve -exec rm -rf {} +
 rm -f /etc/hostname

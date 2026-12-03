@@ -52,6 +52,12 @@ rm /tmp/subs_dist.base
 [[ "$(matchpathcon -n -m dir /var/home/user)" == *:user_home_dir_t:* ]]
 [[ "$(matchpathcon -n -m dir /var/home)" == *:home_root_t:* ]]
 
+# Upgrading systemd runs its install scripts, which act as on a running system: they save a random
+# seed and build the journal's message catalog in /var/lib/systemd. bootc lint rejects files in
+# /var, and the base image has neither. A seed must not be the same on every installation, and a
+# booted system makes both itself.
+rm -f /var/lib/systemd/random-seed /var/lib/systemd/catalog/database
+
 # The upgrade also re-creates the /var/lib directories its packages own (containers-common's
 # /var/lib/containers/sigstore, fwupd's /var/lib/fwupd). Each has a tmpfiles.d entry that creates
 # it at boot, but a parent no package owns (/var/lib/containers) has none, and bootc lint rejects

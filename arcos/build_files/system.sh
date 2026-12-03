@@ -83,10 +83,18 @@ fi
 
 # Build leftovers: dnf state and runtime-only directories don't belong in the image. Package
 # scripts (packages.sh's Fedora upgrade runs them) leave directories in /run, such as
-# /run/hplip; all of /run goes, except what podman mounts into every build step.
+# /run/hplip; all of /run goes, except what podman mounts into every build step. In /run/systemd
+# that is resolve, for resolv.conf: a systemd upgrade creates the rest there, the directories a
+# booted system has (/run/systemd/machines, /run/systemd/netif), and the hidden ones in /tmp
+# (/tmp/.X11-unix).
+#
+# Package scripts that run vim or read dconf settings also leave root a home directory
+# (/var/roothome, with .viminfo and .cache/dconf). The base image has none.
 dnf5 clean all
-rm -rf /tmp/* /var/tmp/* /var/lib/dnf/repos
+rm -rf /var/lib/dnf/repos /var/roothome
+find /tmp /var/tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 find /run -mindepth 1 -maxdepth 1 ! -name .containerenv ! -name secrets ! -name systemd -exec rm -rf {} +
+[[ ! -d /run/systemd ]] || find /run/systemd -mindepth 1 -maxdepth 1 ! -name resolve -exec rm -rf {} +
 # No /etc/hostname, not even an empty one: the installer (Anaconda) writes the host name it asks
 # for only if the image has none, and otherwise drops it. The podman on CI's runners leaves an
 # empty one behind, the mount point for the file it mounts into build steps. Images are built
