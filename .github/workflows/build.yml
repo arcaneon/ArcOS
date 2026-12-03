@@ -62,6 +62,12 @@ jobs:
       # The image's package list goes into a label (dev.arcaneon.arcos.packages, gzip and base64,
       # set by Rechunk), which ci-inputs.sh reads to check later runs for missing Fedora security
       # fixes. Rechunking keeps the files, so the built image's list is the published one's.
+      #
+      # The Fedora security fixes that were out before the build (Check inputs saved the
+      # advisories) and that the image still doesn't have go into a second label
+      # (dev.arcaneon.arcos.held-fixes): a build can't install them, and without the label every
+      # scheduled run would build the image again for them (ci-inputs.sh). The run's summary
+      # names them. If that check fails, the label is empty and the next run builds once more.
       - name: Build
         if: steps.inputs.outputs.build == 'true'
         run: |
@@ -85,9 +91,27 @@ jobs:
             --tag "${IMAGE}:build" \
             arcos
 
+          lists=${RUNNER_TEMP}/security-updates
+          mkdir -p "${lists}"
           podman run --rm "${IMAGE}:build" \
               rpm -qa --queryformat '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' |
-            sort | gzip -9n | base64 -w0 > "${RUNNER_TEMP}/packages"
+            sort > "${lists}/packages"
+
+          : > "${lists}/held"
+          if [[ -e "${lists}/advisories" ]]; then
+            arcos/scripts/security-updates.sh "${lists}" packages advisories > "${lists}/held" || {
+              echo "::warning::${{ inputs.variant }}: couldn't check the build for security fixes it didn't get"
+              : > "${lists}/held"
+            }
+          fi
+          if [[ -s "${lists}/held" ]]; then
+            echo "::warning::${{ inputs.variant }} is built without Fedora security fixes it couldn't install: $(cut -d' ' -f1 "${lists}/held" | paste -sd' ')"
+            cat "${lists}/held"
+          fi
+
+          for list in packages held; do
+            gzip -9n < "${lists}/${list}" | base64 -w0 > "${lists}/${list}.label"
+          done
 
       # podman build makes each RUN step one layer, which every build rewrites whole, so an
       # arcos-nvidia update downloaded 5 GB even when a single package changed. rpm-ostree splits
@@ -124,7 +148,8 @@ jobs:
               --label org.opencontainers.image.version=45.$(date -u +%Y%m%d) \
               --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
               --label dev.arcaneon.arcos.run=${{ github.run_id }} \
-              --label "dev.arcaneon.arcos.packages=$(< "${RUNNER_TEMP}/packages")" \
+              --label "dev.arcaneon.arcos.packages=$(< "${RUNNER_TEMP}/security-updates/packages.label")" \
+              --label "dev.arcaneon.arcos.held-fixes=$(< "${RUNNER_TEMP}/security-updates/held.label")" \
               --output oci-archive:/out/image.ociarchive
           df -h /
 
