@@ -48,8 +48,9 @@ jobs:
           ARCOS_FORCE: ${{ github.event_name != 'schedule' }}
         run: arcos/scripts/ci-inputs.sh ${{ inputs.variant }}
 
-      # The nvidia image is about 15 GB, and rechunking it takes another 20 GB for a while; the
-      # runner's preinstalled toolchains are in the way.
+      # The nvidia image takes about 18 GB of the runner's storage, and rechunking it another 20 GB
+      # for a while; the runner's preinstalled toolchains are in the way. What is left after this
+      # step (about 50 GB) has to hold both.
       - name: Free disk space
         if: steps.inputs.outputs.build == 'true'
         run: |
@@ -131,11 +132,19 @@ jobs:
       # in bootc's ostree-ext on 2026-10-23 (93d9b52, 69057a8): pass --previous-build
       # docker://${IMAGE}:latest once Fedora's rpm-ostree has that. Until then each build is split
       # from scratch, which moves only a few packages, and rpm-ostree looks for a previous build at
-      # --output instead, where an archive that doesn't exist yet counts as none.
+      # --output instead. There it finds an OCI directory with no image tagged "build", which
+      # counts as none; a directory that doesn't exist is an error, so the step creates an empty one.
+      #
+      # The output is an OCI directory, not an archive: an oci-archive is put together in the
+      # temporary directory before it is packed, which took 12 GB more at the peak for arcos-nvidia
+      # (33 GB instead of 20) and filled the runner's disk when a CUDA update made the image 360 MB
+      # larger.
       - name: Rechunk
         if: steps.inputs.outputs.build == 'true'
         run: |
-          mkdir -p "${RUNNER_TEMP}/chunked" "${RUNNER_TEMP}/rechunk-tmp"
+          mkdir -p "${RUNNER_TEMP}/chunked/image/blobs/sha256" "${RUNNER_TEMP}/rechunk-tmp"
+          echo '{"imageLayoutVersion":"1.0.0"}' > "${RUNNER_TEMP}/chunked/image/oci-layout"
+          echo '{"schemaVersion":2,"manifests":[]}' > "${RUNNER_TEMP}/chunked/image/index.json"
           podman run --rm --cap-add=SYS_ADMIN --security-opt label=disable \
             --mount "type=image,source=${IMAGE}:build,destination=/rootfs" \
             --volume "${RUNNER_TEMP}/chunked:/out" --volume "${RUNNER_TEMP}/rechunk-tmp:/var/tmp" \
@@ -150,7 +159,7 @@ jobs:
               --label dev.arcaneon.arcos.run=${{ github.run_id }} \
               --label "dev.arcaneon.arcos.packages=$(< "${RUNNER_TEMP}/security-updates/packages.label")" \
               --label "dev.arcaneon.arcos.held-fixes=$(< "${RUNNER_TEMP}/security-updates/held.label")" \
-              --output oci-archive:/out/image.ociarchive
+              --output oci:/out/image:build
           df -h /
 
       # Installed systems reject updates without a valid ArcOS signature, so the image is pushed
@@ -162,7 +171,7 @@ jobs:
         if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
         run: |
           skopeo copy --preserve-digests --digestfile "${RUNNER_TEMP}/digest" \
-            "oci-archive:${RUNNER_TEMP}/chunked/image.ociarchive" "docker://${IMAGE}:sha-${GITHUB_SHA::7}"
+            "oci:${RUNNER_TEMP}/chunked/image:build" "docker://${IMAGE}:sha-${GITHUB_SHA::7}"
           echo "digest=$(cat "${RUNNER_TEMP}/digest")" >> "${GITHUB_OUTPUT}"
 
       # Legacy signature format (a sha256-<digest>.sig tag): containers/image, which bootc
