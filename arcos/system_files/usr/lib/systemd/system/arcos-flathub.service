@@ -1,4 +1,4 @@
-# Flathub is ArcOS's only Flatpak remote. Replaces uBlue's flatpak-add-fedora-repos.service
+# Flathub is ArcOS's only Flatpak remote. Replaces Fedora's flatpak-add-fedora-repos.service
 # (masked), which also adds the Fedora remotes.
 [Unit]
 Description=Use Flathub as the only Flatpak remote

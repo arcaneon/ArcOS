@@ -1,0 +1,3 @@
+#!/usr/bin/bash
+# Runs ArcOS's system recipes (/usr/share/arcos/justfile).
+exec /usr/bin/just --justfile /usr/share/arcos/justfile "$@"

@@ -1,5 +1,6 @@
-# Image variants: arcos (ghcr.io/ublue-os/base-main), arcos-nvidia (base-nvidia) and arcos-rocm
-# (arcos plus AMD's ROCm, Containerfile.rocm).
+# Image variants: arcos (quay.io/fedora-ostree-desktops/base-atomic:45), arcos-nvidia (the same
+# base plus uBlue's akmods-nvidia-open and CUDA) and arcos-rocm (arcos plus AMD's ROCm,
+# Containerfile.rocm).
 variant := "arcos-nvidia"
 
 # Registry the installed system updates from (`bootc upgrade`).
@@ -21,10 +22,15 @@ build variant=variant:
             --build-arg BASE_IMAGE=localhost/arcos:latest \
             --tag localhost/arcos-rocm:latest .
     fi
+    akmods=scratch
+    if [[ "{{ variant }}" == arcos-nvidia ]]; then
+        akmods=ghcr.io/ublue-os/akmods-nvidia-open:main-45
+    fi
     exec podman build --pull=newer --no-hostname --build-context rpms=../copr/output/rpms \
         --build-arg ARCOS_REPO=local \
         --build-arg VARIANT={{ variant }} \
         --build-arg BASE_IMAGE="$(scripts/base-image.sh {{ variant }})" \
+        --build-arg AKMODS_NVIDIA_IMAGE="${akmods}" \
         --tag localhost/{{ variant }}:latest .
 
 # Build the graphical installer ISO (needs sudo: bootc-image-builder runs in rootful podman)

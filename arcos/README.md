@@ -2,8 +2,9 @@
 
 The bootc image build for ArcOS, in three variants published as `ghcr.io/arcaneon/<variant>`:
 
-- `arcos`, from uBlue's `base-main`: any GPU, without a compute stack;
-- `arcos-nvidia`, from uBlue's `base-nvidia`: the NVIDIA driver and the CUDA toolkit;
+- `arcos`, from Fedora's `base-atomic:45`: any GPU, without a compute stack;
+- `arcos-nvidia`, from Fedora's `base-atomic:45` plus uBlue's `akmods-nvidia-open:main-45` and
+  the CUDA toolkit;
 - `arcos-rocm`: `arcos` plus AMD's ROCm from Fedora's packages, built on top of the `arcos`
   image (`Containerfile.rocm`), so it adds a single layer.
 
@@ -16,7 +17,7 @@ The bootc image build for ArcOS, in three variants published as `ghcr.io/arcaneo
 ## Building locally
 
 ArcOS is developed on ArcOS: the image ships what building and testing it needs (podman, just,
-cosign, skopeo, and QEMU, OVMF, swtpm and bcvk for the VMs). Run builds from your own terminal,
+skopeo, and QEMU, OVMF, swtpm and bcvk for the VMs). Run builds from your own terminal,
 or with `env -u NOTIFY_SOCKET` from tools that set it: an inherited `NOTIFY_SOCKET` leaves
 `/run/user/...` in the image, and `bootc container lint` then fails.
 
@@ -35,11 +36,10 @@ Outputs land in `output/` (git-ignored).
 ## CI
 
 `.github/workflows/arcos.yml` checks the variants every 6 hours and rebuilds those whose
-inputs changed since the published image (this directory, the `arcaneon/arcos` COPR repo, or
-the base image), or that miss a Fedora security fix. `arcos-rocm` follows `arcos` in the same
-run, so a new `arcos` brings a new `arcos-rocm`. The steps for one image are in `build.yml`.
-Each build upgrades to Fedora's current updates, except the kernel and the NVIDIA driver,
-which stay as the base built them. "Run workflow" on GitHub builds right away. CI installs
+inputs changed since the published image (this directory, the `arcaneon/arcos` COPR repo,
+Fedora's daily `base-atomic:45` image, or `akmods-nvidia-open` for `arcos-nvidia`).
+`arcos-rocm` follows `arcos` in the same run, so a new `arcos` brings a new `arcos-rocm`. The
+steps for one image are in `build.yml`. "Run workflow" on GitHub builds right away. CI installs
 ArcOS's packages from COPR instead of a local repo.
 
 Installed systems accept only images signed with `system_files/etc/pki/containers/arcos.pub`

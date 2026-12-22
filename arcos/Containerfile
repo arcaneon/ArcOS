@@ -1,13 +1,18 @@
 # ArcOS: Fedora Atomic (bootc) images, built with `just build <variant>`:
-#   arcos         from ghcr.io/ublue-os/base-main
-#   arcos-nvidia  from ghcr.io/ublue-os/base-nvidia (NVIDIA open kmods), plus the CUDA toolkit
+#   arcos         from quay.io/fedora-ostree-desktops/base-atomic:45
+#   arcos-nvidia  the same base plus uBlue's pre-signed NVIDIA open kmods, driver and CUDA toolkit
 #   arcos-rocm    arcos plus AMD's ROCm, built by Containerfile.rocm on top of this image
 #
 # Each build step gets its own scratch context stage, so editing one step's script only
 # rebuilds that step and the ones after it.
 
-# Set by the Justfile: the variant's base image, pinned by digest.
+# Set by the Justfile / CI: the variant's base image (pinned by digest in CI).
 ARG BASE_IMAGE
+# Set for arcos-nvidia: ghcr.io/ublue-os/akmods-nvidia-open:main-45 (pinned by digest in CI).
+# Defaults to scratch so arcos doesn't pull the akmods image.
+ARG AKMODS_NVIDIA_IMAGE="scratch"
+
+FROM ${AKMODS_NVIDIA_IMAGE} AS akmods-nvidia
 
 FROM scratch AS ctx-packages
 COPY build_files/packages.sh /
@@ -29,6 +34,7 @@ ARG VARIANT
 ARG ARCOS_REPO="local"
 
 RUN --mount=type=bind,from=ctx-packages,source=/,target=/ctx \
+    --mount=type=bind,from=akmods-nvidia,source=/,target=/run/akmods-nvidia \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     /ctx/packages.sh

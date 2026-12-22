@@ -1,8 +1,9 @@
 # Builds one ArcOS image variant and, on master, publishes it signed to
 # ghcr.io/arcaneon/<variant>. Called by arcos.yml once per variant.
 #
-# arcos and arcos-nvidia build from uBlue's base images (arcos/Containerfile). arcos-rocm builds
-# FROM the published arcos image (arcos/Containerfile.rocm), whose signature is checked first.
+# arcos and arcos-nvidia build from Fedora's base-atomic:45 (arcos/Containerfile); arcos-nvidia
+# adds uBlue's akmods-nvidia-open:main-45 and CUDA. arcos-rocm builds FROM the published arcos
+# image (arcos/Containerfile.rocm), whose signature is checked first.
 name: build
 
 on:
@@ -60,22 +61,15 @@ jobs:
             /opt/microsoft /opt/google /usr/local/share/chromium /opt/az /opt/pipx /usr/local/julia*
           df -h /
 
-      # The image's package list goes into a label (dev.arcaneon.arcos.packages, gzip and base64,
-      # set by Rechunk), which ci-inputs.sh reads to check later runs for missing Fedora security
-      # fixes. Rechunking keeps the files, so the built image's list is the published one's.
-      #
-      # The Fedora security fixes that were out before the build (Check inputs saved the
-      # advisories) and that the image still doesn't have go into a second label
-      # (dev.arcaneon.arcos.held-fixes): a build can't install them, and without the label every
-      # scheduled run would build the image again for them (ci-inputs.sh). The run's summary
-      # names them. If that check fails, the label is empty and the next run builds once more.
       - name: Build
         if: steps.inputs.outputs.build == 'true'
         run: |
           containerfile=arcos/Containerfile
+          extra_args=(--build-arg "AKMODS_NVIDIA_IMAGE=${{ steps.inputs.outputs.akmods }}")
           if [[ "${{ inputs.variant }}" == arcos-rocm ]]; then
             # Built on the published arcos image: only with ArcOS's signature on it.
             containerfile=arcos/Containerfile.rocm
+            extra_args=()
             cosign verify --key arcos/system_files/etc/pki/containers/arcos.pub \
               "${{ steps.inputs.outputs.base }}" > /dev/null
           fi
@@ -89,30 +83,9 @@ jobs:
             --build-arg ARCOS_REPO=copr \
             --build-arg VARIANT=${{ inputs.variant }} \
             --build-arg BASE_IMAGE=${{ steps.inputs.outputs.base }} \
+            "${extra_args[@]}" \
             --tag "${IMAGE}:build" \
             arcos
-
-          lists=${RUNNER_TEMP}/security-updates
-          mkdir -p "${lists}"
-          podman run --rm "${IMAGE}:build" \
-              rpm -qa --queryformat '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' |
-            sort > "${lists}/packages"
-
-          : > "${lists}/held"
-          if [[ -e "${lists}/advisories" ]]; then
-            arcos/scripts/security-updates.sh "${lists}" packages advisories > "${lists}/held" || {
-              echo "::warning::${{ inputs.variant }}: couldn't check the build for security fixes it didn't get"
-              : > "${lists}/held"
-            }
-          fi
-          if [[ -s "${lists}/held" ]]; then
-            echo "::warning::${{ inputs.variant }} is built without Fedora security fixes it couldn't install: $(cut -d' ' -f1 "${lists}/held" | paste -sd' ')"
-            cat "${lists}/held"
-          fi
-
-          for list in packages held; do
-            gzip -9n < "${lists}/${list}" | base64 -w0 > "${lists}/${list}.label"
-          done
 
       # podman build makes each RUN step one layer, which every build rewrites whole, so an
       # arcos-nvidia update downloaded 5 GB even when a single package changed. rpm-ostree splits
@@ -157,8 +130,6 @@ jobs:
               --label org.opencontainers.image.version=45.$(date -u +%Y%m%d) \
               --label dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }} \
               --label dev.arcaneon.arcos.run=${{ github.run_id }} \
-              --label "dev.arcaneon.arcos.packages=$(< "${RUNNER_TEMP}/security-updates/packages.label")" \
-              --label "dev.arcaneon.arcos.held-fixes=$(< "${RUNNER_TEMP}/security-updates/held.label")" \
               --output oci:/out/image:build
           df -h /
 

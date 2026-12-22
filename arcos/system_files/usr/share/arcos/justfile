@@ -1,5 +1,9 @@
 # vim: set ft=make :
-# ArcOS's own recipes; uBlue's justfile imports this file (`import?`).
+# ArcOS's system recipes, invoked via `ujust <recipe>`.
+
+[private]
+default:
+    @just --justfile /usr/share/arcos/justfile --list --list-heading $'Available commands:\n'
 
 # Turn on the SSH server (key login only) and open its port
 enable-ssh:

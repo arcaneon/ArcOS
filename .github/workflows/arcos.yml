@@ -1,14 +1,13 @@
 # Builds the ArcOS images (arcos/) and publishes them to ghcr.io/arcaneon/<variant>: arcos and
-# arcos-nvidia from uBlue's bases, then arcos-rocm on top of arcos. The steps for one image are in
-# build.yml.
+# arcos-nvidia from Fedora's daily base-atomic:45 (with uBlue's akmods-nvidia-open for
+# arcos-nvidia), then arcos-rocm on top of arcos. The steps for one image are in build.yml.
 #
-# Every 6 hours, a variant is rebuilt if its inputs (arcos/, the arcaneon/arcos COPR repo, the
-# uBlue base image) changed since the published image, or if Fedora has security fixes the
-# published image doesn't have and a build can install (arcos/scripts/ci-inputs.sh). Each build
-# upgrades to Fedora's current updates, so a Fedora security fix reaches the image within about
-# 6 hours, plus GitHub's delay in starting scheduled runs. "Run workflow" on master builds and
-# publishes right away, changed or not; on another branch it only builds. Pull requests touching
-# arcos/ build without publishing.
+# Every 6 hours, a variant is rebuilt if its inputs (arcos/, the arcaneon/arcos COPR repo,
+# Fedora's base-atomic:45, or akmods-nvidia-open for arcos-nvidia) changed since the published
+# image (arcos/scripts/ci-inputs.sh). Fedora rebuilds base-atomic:45 daily, so kernel and
+# security fixes reach ArcOS automatically. "Run workflow" on master builds and publishes right
+# away, changed or not; on another branch it only builds. Pull requests touching arcos/ build
+# without publishing.
 name: arcos
 
 on:

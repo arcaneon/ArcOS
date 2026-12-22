@@ -7,9 +7,10 @@ if [[ "${VARIANT}" == arcos-nvidia ]]; then
     cp -avf /ctx/system_files_nvidia/. /
 fi
 
-# Updates must carry ArcOS's signature (SECURITY.md SC-1). Add a rule for ghcr.io/arcaneon to the
-# base's policy.json, keeping uBlue's rules. Every etc/pki/containers/arcos*.pub is accepted, so a
-# backup key only needs its file added. bootc and rpm-ostree apply this policy to every pull.
+# Updates must carry ArcOS's signature (SECURITY.md SC-1). Add a rule for ghcr.io/arcaneon to
+# /etc/containers/policy.json (shipped in system_files/). Every etc/pki/containers/arcos*.pub is
+# accepted, so a backup key only needs its file added. bootc and rpm-ostree apply this policy to
+# every pull.
 keys=(/etc/pki/containers/arcos*.pub)
 [[ -f "${keys[0]}" ]] || { echo "no ArcOS signing key in /etc/pki/containers" >&2; exit 1; }
 jq '.transports.docker["ghcr.io/arcaneon"] = [{
@@ -21,6 +22,9 @@ mv /etc/containers/policy.json.new /etc/containers/policy.json
 # `bootc switch --enforce-container-sigpolicy` (the installer) refuses a policy that accepts
 # anything by default.
 jq -e '.default[0].type == "reject"' /etc/containers/policy.json
+
+# Stage OS updates automatically (etc/rpm-ostreed.conf sets AutomaticUpdatePolicy=stage).
+systemctl enable rpm-ostreed-automatic.timer
 
 # Nothing listens on the network by default (SECURITY.md NW-1, NW-2); `ujust enable-ssh` turns
 # SSH on, key-only (etc/ssh/sshd_config.d/30-arcos.conf). The first boot applies presets, and
@@ -35,11 +39,16 @@ systemctl disable getty@tty1.service
 systemctl enable greetd.service
 semodule -i /usr/share/selinux/packages/arcos/arcos-greetd.cil
 
-# Flathub is the only Flatpak remote (arcos-flathub.service replaces uBlue's unit).
+# Flathub is the only Flatpak remote (arcos-flathub.service replaces Fedora's unit).
 systemctl mask flatpak-add-fedora-repos.service
 systemctl enable arcos-flathub.service
 # Flatpaks that come with ArcOS (usr/share/flatpak/preinstall.d), installed once online.
 systemctl enable arcos-flatpak-preinstall.service
+
+if [[ "${VARIANT}" == arcos-nvidia ]]; then
+    systemctl enable nvidia-cdi-refresh.service nvidia-cdi-refresh.path nvidia-persistenced.service
+    semodule -i /usr/share/selinux/packages/nvidia-container.pp
+fi
 
 # Space as Ctrl when held (/etc/keyd/default.conf).
 systemctl enable keyd.service
@@ -81,15 +90,9 @@ if [[ "${VARIANT}" == arcos-nvidia ]]; then
     [[ "${kmod_version}" == "${driver_version}" ]] || { echo "kmod-nvidia ${kmod_version} != nvidia-driver ${driver_version}" >&2; exit 1; }
 fi
 
-# Build leftovers: dnf state and runtime-only directories don't belong in the image. Package
-# scripts (packages.sh's Fedora upgrade runs them) leave directories in /run, such as
-# /run/hplip; all of /run goes, except what podman mounts into every build step. In /run/systemd
-# that is resolve, for resolv.conf: a systemd upgrade creates the rest there, the directories a
-# booted system has (/run/systemd/machines, /run/systemd/netif), and the hidden ones in /tmp
-# (/tmp/.X11-unix).
-#
-# Package scripts that run vim or read dconf settings also leave root a home directory
-# (/var/roothome, with .viminfo and .cache/dconf). The base image has none.
+# Build leftovers: dnf state, runtime-only directories, and root's home directory don't belong in
+# the image. Package scripts leave entries in /run, /tmp, and /var/roothome; clear them all
+# except what podman mounts into every build step (.containerenv, secrets, /run/systemd/resolve).
 dnf5 clean all
 rm -rf /var/lib/dnf/repos /var/roothome
 find /tmp /var/tmp -mindepth 1 -maxdepth 1 -exec rm -rf {} +
