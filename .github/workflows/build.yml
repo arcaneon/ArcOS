@@ -1,9 +1,10 @@
 # Builds one ArcOS image variant and, on master, publishes it signed to
 # ghcr.io/arcaneon/<variant>. Called by arcos.yml once per variant.
 #
-# arcos and arcos-nvidia build from Fedora's base-atomic:45 (arcos/Containerfile); arcos-nvidia
-# adds uBlue's akmods-nvidia-open:main-45 and CUDA. arcos-rocm builds FROM the published arcos
-# image (arcos/Containerfile.rocm), whose signature is checked first.
+# arcos builds from Fedora's base-atomic:45 (arcos/Containerfile) and is rechunked by package so
+# updates fetch only changed layers. arcos-nvidia (Containerfile.nvidia) and arcos-rocm
+# (Containerfile.rocm) build FROM the published arcos image (whose signature is checked first)
+# and append a single layer on top of arcos's already-rechunked layers without re-rechunking.
 name: build
 
 on:
@@ -49,9 +50,8 @@ jobs:
           ARCOS_FORCE: ${{ github.event_name != 'schedule' }}
         run: arcos/scripts/ci-inputs.sh ${{ inputs.variant }}
 
-      # The nvidia image takes about 18 GB of the runner's storage, and rechunking it another 20 GB
-      # for a while; the runner's preinstalled toolchains are in the way. What is left after this
-      # step (about 50 GB) has to hold both.
+      # Free the runner's preinstalled toolchains so large builds and rechunking have plenty of
+      # disk headroom.
       - name: Free disk space
         if: steps.inputs.outputs.build == 'true'
         run: |
@@ -65,55 +65,70 @@ jobs:
         if: steps.inputs.outputs.build == 'true'
         run: |
           containerfile=arcos/Containerfile
-          extra_args=(--build-arg "AKMODS_NVIDIA_IMAGE=${{ steps.inputs.outputs.akmods }}")
-          if [[ "${{ inputs.variant }}" == arcos-rocm ]]; then
+          extra_args=()
+          if [[ "${{ inputs.variant }}" == arcos-nvidia ]]; then
             # Built on the published arcos image: only with ArcOS's signature on it.
-            containerfile=arcos/Containerfile.rocm
-            extra_args=()
+            containerfile=arcos/Containerfile.nvidia
             cosign verify --key arcos/system_files/etc/pki/containers/arcos.pub \
               "${{ steps.inputs.outputs.base }}" > /dev/null
+            extra_args=(
+              --build-arg "AKMODS_NVIDIA_IMAGE=${{ steps.inputs.outputs.akmods }}"
+              --label "org.opencontainers.image.title=${{ inputs.variant }}"
+              --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}"
+              --label "org.opencontainers.image.revision=${{ github.sha }}"
+              --label "org.opencontainers.image.version=45.$(date -u +%Y%m%d)"
+              --label "dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }}"
+              --label "dev.arcaneon.arcos.run=${{ github.run_id }}"
+            )
+          elif [[ "${{ inputs.variant }}" == arcos-rocm ]]; then
+            # Built on the published arcos image: only with ArcOS's signature on it.
+            containerfile=arcos/Containerfile.rocm
+            cosign verify --key arcos/system_files/etc/pki/containers/arcos.pub \
+              "${{ steps.inputs.outputs.base }}" > /dev/null
+            extra_args=(
+              --label "org.opencontainers.image.title=${{ inputs.variant }}"
+              --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}"
+              --label "org.opencontainers.image.revision=${{ github.sha }}"
+              --label "org.opencontainers.image.version=45.$(date -u +%Y%m%d)"
+              --label "dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }}"
+              --label "dev.arcaneon.arcos.run=${{ github.run_id }}"
+            )
+          else
+            # ARCOS_REPO=copr installs from COPR; the local-repo build context stays empty.
+            mkdir -p "${RUNNER_TEMP}/no-rpms"
+            extra_args=(
+              --build-context "rpms=${RUNNER_TEMP}/no-rpms"
+              --build-arg ARCOS_REPO=copr
+            )
           fi
 
-          # ARCOS_REPO=copr installs from COPR; the local-repo build context stays empty.
-          # --no-hostname: the build removes /etc/hostname (arcos/build_files/system.sh).
-          mkdir -p "${RUNNER_TEMP}/no-rpms"
+          # --no-hostname: the build removes /etc/hostname (system.sh, nvidia.sh, rocm.sh).
           podman build --no-hostname \
             --file "${containerfile}" \
-            --build-context rpms="${RUNNER_TEMP}/no-rpms" \
-            --build-arg ARCOS_REPO=copr \
-            --build-arg VARIANT=${{ inputs.variant }} \
-            --build-arg BASE_IMAGE=${{ steps.inputs.outputs.base }} \
+            --build-arg "BASE_IMAGE=${{ steps.inputs.outputs.base }}" \
             "${extra_args[@]}" \
             --tag "${IMAGE}:build" \
             arcos
+          df -h /
 
-      # podman build makes each RUN step one layer, which every build rewrites whole, so an
-      # arcos-nvidia update downloaded 5 GB even when a single package changed. rpm-ostree splits
-      # the image into layers by package instead, with timestamps zeroed: a layer is the same blob
-      # as in the last build unless one of its packages changed, and updates fetch only those
-      # (805 MB from 44.20261030 to 44.20261031). The initramfs (330 MB), which the base image
-      # regenerates every build, and the RPM database are still in every update.
+      # podman build makes each RUN step one layer, which every build rewrites whole. rpm-ostree
+      # splits arcos into layers by package instead, with timestamps zeroed: a layer is the same
+      # blob as in the last build unless one of its packages changed, and updates fetch only those.
+      # arcos-nvidia and arcos-rocm build FROM this rechunked arcos image and append one layer on
+      # top without re-rechunking, sharing all of arcos's package layers and saving ~10 min/job.
       #
       # podman mounts the image and rpm-ostree, run from the image itself, reads it as a plain tree
       # (--rootfs); --from would run podman inside the container on the runner's storage, and that
       # podman is newer than the runner's. A tree has no image config, so the labels are set here.
-      # Nothing may rebuild the result: each layer's package list (its ostree.components
-      # annotation) is what --previous-build reads.
       #
       # --previous-build keeps the last build's split, so that packages don't move between layers,
       # but in rpm-ostree 2026.3 it panics on multilib packages (one name, two architectures). Fixed
       # in bootc's ostree-ext on 2026-10-23 (93d9b52, 69057a8): pass --previous-build
       # docker://${IMAGE}:latest once Fedora's rpm-ostree has that. Until then each build is split
-      # from scratch, which moves only a few packages, and rpm-ostree looks for a previous build at
-      # --output instead. There it finds an OCI directory with no image tagged "build", which
-      # counts as none; a directory that doesn't exist is an error, so the step creates an empty one.
-      #
-      # The output is an OCI directory, not an archive: an oci-archive is put together in the
-      # temporary directory before it is packed, which took 12 GB more at the peak for arcos-nvidia
-      # (33 GB instead of 20) and filled the runner's disk when a CUDA update made the image 360 MB
-      # larger.
+      # from scratch, and rpm-ostree looks for a previous build at --output instead, where an empty
+      # OCI directory counts as none.
       - name: Rechunk
-        if: steps.inputs.outputs.build == 'true'
+        if: steps.inputs.outputs.build == 'true' && inputs.variant == 'arcos'
         run: |
           mkdir -p "${RUNNER_TEMP}/chunked/image/blobs/sha256" "${RUNNER_TEMP}/rechunk-tmp"
           echo '{"imageLayoutVersion":"1.0.0"}' > "${RUNNER_TEMP}/chunked/image/oci-layout"
@@ -141,8 +156,13 @@ jobs:
         id: push
         if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
         run: |
-          skopeo copy --preserve-digests --digestfile "${RUNNER_TEMP}/digest" \
-            "oci:${RUNNER_TEMP}/chunked/image:build" "docker://${IMAGE}:sha-${GITHUB_SHA::7}"
+          if [[ "${{ inputs.variant }}" == arcos ]]; then
+            skopeo copy --preserve-digests --digestfile "${RUNNER_TEMP}/digest" \
+              "oci:${RUNNER_TEMP}/chunked/image:build" "docker://${IMAGE}:sha-${GITHUB_SHA::7}"
+          else
+            podman push --digestfile "${RUNNER_TEMP}/digest" \
+              "${IMAGE}:build" "docker://${IMAGE}:sha-${GITHUB_SHA::7}"
+          fi
           echo "digest=$(cat "${RUNNER_TEMP}/digest")" >> "${GITHUB_OUTPUT}"
 
       # Legacy signature format (a sha256-<digest>.sig tag): containers/image, which bootc

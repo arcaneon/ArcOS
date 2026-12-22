@@ -3,13 +3,14 @@
 The bootc image build for ArcOS, in three variants published as `ghcr.io/arcaneon/<variant>`:
 
 - `arcos`, from Fedora's `base-atomic:45`: any GPU, without a compute stack;
-- `arcos-nvidia`, from Fedora's `base-atomic:45` plus uBlue's `akmods-nvidia-open:main-45` and
-  the CUDA toolkit;
-- `arcos-rocm`: `arcos` plus AMD's ROCm from Fedora's packages, built on top of the `arcos`
-  image (`Containerfile.rocm`), so it adds a single layer.
+- `arcos-nvidia`: `arcos` plus uBlue's pre-signed NVIDIA open kmods, driver and NVIDIA's
+  official CUDA/cuDNN toolkit (`Containerfile.nvidia`), built on top of the `arcos` image;
+- `arcos-rocm`: `arcos` plus AMD's ROCm from Fedora's packages (`Containerfile.rocm`), built on
+  top of the `arcos` image.
 
 - `Containerfile`: one build step per script in `build_files/`, then `bootc container lint`.
-  `Containerfile.rocm` adds `build_files/rocm.sh` on top of an arcos image.
+  `Containerfile.nvidia` and `Containerfile.rocm` append `nvidia.sh` / `rocm.sh` on top of an
+  `arcos` image.
 - `system_files/`, `system_files_nvidia/`: files copied into the image.
 - `disk_config/`: bootc-image-builder configs for the installer ISO and VM disks.
 - `docs/`: user guides.
@@ -26,7 +27,8 @@ image (from the repo root):
 
 ```sh
 just copr::rpms
-just arcos::build arcos-nvidia   # or arcos; arcos-rocm after arcos
+just arcos::build arcos          # base image first
+just arcos::build arcos-nvidia   # or arcos-rocm, on top of arcos
 just arcos::iso arcos-nvidia     # installer ISO, asks for sudo
 ```
 
@@ -35,12 +37,13 @@ Outputs land in `output/` (git-ignored).
 
 ## CI
 
-`.github/workflows/arcos.yml` checks the variants every 6 hours and rebuilds those whose
-inputs changed since the published image (this directory, the `arcaneon/arcos` COPR repo,
-Fedora's daily `base-atomic:45` image, or `akmods-nvidia-open` for `arcos-nvidia`).
-`arcos-rocm` follows `arcos` in the same run, so a new `arcos` brings a new `arcos-rocm`. The
-steps for one image are in `build.yml`. "Run workflow" on GitHub builds right away. CI installs
-ArcOS's packages from COPR instead of a local repo.
+`.github/workflows/arcos.yml` runs daily at 04:00 UTC and rebuilds variants whose inputs
+changed since the published image (`arcos/`, the `arcaneon/arcos` COPR repo, Fedora's daily
+`base-atomic:45` image, or `akmods-nvidia-open` for `arcos-nvidia`). `arcos` is built and
+rechunked first; `arcos-nvidia` and `arcos-rocm` then build on top of the signed `arcos` image
+in parallel, appending a single layer. The steps for one image are in `build.yml`. "Run
+workflow" on GitHub builds right away. CI installs ArcOS's packages from COPR instead of a local
+repo.
 
 Installed systems accept only images signed with `system_files/etc/pki/containers/arcos.pub`
 (the `ghcr.io/arcaneon` rule that `build_files/system.sh` adds to `policy.json`). CI pushes each

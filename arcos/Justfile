@@ -1,6 +1,7 @@
-# Image variants: arcos (quay.io/fedora-ostree-desktops/base-atomic:45), arcos-nvidia (the same
-# base plus uBlue's akmods-nvidia-open and CUDA) and arcos-rocm (arcos plus AMD's ROCm,
-# Containerfile.rocm).
+# Image variants:
+#   arcos         from quay.io/fedora-ostree-desktops/base-atomic:45
+#   arcos-nvidia  arcos plus NVIDIA open kmods, driver and CUDA (Containerfile.nvidia)
+#   arcos-rocm    arcos plus AMD's ROCm (Containerfile.rocm)
 variant := "arcos-nvidia"
 
 # Registry the installed system updates from (`bootc upgrade`).
@@ -15,23 +16,23 @@ default:
 build variant=variant:
     #!/usr/bin/bash
     set -euo pipefail
-    # --no-hostname: the build removes /etc/hostname (build_files/system.sh).
-    # arcos-rocm is built on top of localhost/arcos:latest, so build arcos first.
+    # --no-hostname: the build removes /etc/hostname (build_files/system.sh, nvidia.sh, rocm.sh).
+    # arcos-nvidia and arcos-rocm build on top of localhost/arcos:latest, so build arcos first.
+    if [[ "{{ variant }}" == arcos-nvidia ]]; then
+        exec podman build --pull=newer --no-hostname --file Containerfile.nvidia \
+            --build-arg BASE_IMAGE=localhost/arcos:latest \
+            --build-arg AKMODS_NVIDIA_IMAGE=ghcr.io/ublue-os/akmods-nvidia-open:main-45 \
+            --tag localhost/arcos-nvidia:latest .
+    fi
     if [[ "{{ variant }}" == arcos-rocm ]]; then
         exec podman build --pull=never --no-hostname --file Containerfile.rocm \
             --build-arg BASE_IMAGE=localhost/arcos:latest \
             --tag localhost/arcos-rocm:latest .
     fi
-    akmods=scratch
-    if [[ "{{ variant }}" == arcos-nvidia ]]; then
-        akmods=ghcr.io/ublue-os/akmods-nvidia-open:main-45
-    fi
     exec podman build --pull=newer --no-hostname --build-context rpms=../copr/output/rpms \
         --build-arg ARCOS_REPO=local \
-        --build-arg VARIANT={{ variant }} \
-        --build-arg BASE_IMAGE="$(scripts/base-image.sh {{ variant }})" \
-        --build-arg AKMODS_NVIDIA_IMAGE="${akmods}" \
-        --tag localhost/{{ variant }}:latest .
+        --build-arg BASE_IMAGE="$(scripts/base-image.sh arcos)" \
+        --tag localhost/arcos:latest .
 
 # Build the graphical installer ISO (needs sudo: bootc-image-builder runs in rootful podman)
 iso variant=variant:

@@ -1,12 +1,11 @@
 #!/usr/bin/bash
-# Prints an image variant's base image (used by CI, and by the Justfile for arcos and
-# arcos-nvidia). CI checks the tag's current digest every 6 hours and builds from it, so daily
-# Fedora base updates reach ArcOS within hours. arcos-rocm is built on top of the published
-# arcos image.
+# Prints an image variant's base image (used by CI, and by the Justfile for arcos).
+# arcos builds from Fedora's daily base-atomic:45; arcos-nvidia and arcos-rocm build on top of
+# the published arcos image.
 #
 # Usage: scripts/base-image.sh arcos|arcos-nvidia|arcos-rocm
 case "${1:-}" in
-arcos | arcos-nvidia) echo quay.io/fedora-ostree-desktops/base-atomic:45 ;;
-arcos-rocm) echo ghcr.io/arcaneon/arcos:45 ;;
+arcos) echo quay.io/fedora-ostree-desktops/base-atomic:45 ;;
+arcos-nvidia | arcos-rocm) echo ghcr.io/arcaneon/arcos:45 ;;
 *) echo "variant must be arcos, arcos-nvidia or arcos-rocm, got '${1:-}'" >&2; exit 1 ;;
 esac

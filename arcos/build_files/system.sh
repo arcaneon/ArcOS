@@ -3,9 +3,6 @@
 set -xeuo pipefail
 
 cp -avf /ctx/system_files/. /
-if [[ "${VARIANT}" == arcos-nvidia ]]; then
-    cp -avf /ctx/system_files_nvidia/. /
-fi
 
 # Updates must carry ArcOS's signature (SECURITY.md SC-1). Add a rule for ghcr.io/arcaneon to
 # /etc/containers/policy.json (shipped in system_files/). Every etc/pki/containers/arcos*.pub is
@@ -45,11 +42,6 @@ systemctl enable arcos-flathub.service
 # Flatpaks that come with ArcOS (usr/share/flatpak/preinstall.d), installed once online.
 systemctl enable arcos-flatpak-preinstall.service
 
-if [[ "${VARIANT}" == arcos-nvidia ]]; then
-    systemctl enable nvidia-cdi-refresh.service nvidia-cdi-refresh.path nvidia-persistenced.service
-    semodule -i /usr/share/selinux/packages/nvidia-container.pp
-fi
-
 # Space as Ctrl when held (/etc/keyd/default.conf).
 systemctl enable keyd.service
 
@@ -70,25 +62,17 @@ systemctl --global add-wants graphical-session.target user-dirs-update-gtk.servi
 # Secure Boot (docs/security/secure-boot.md). fwupd fetches LVFS metadata daily, so firmware
 # trust-list updates (Microsoft's 2023 CAs, dbx revocations) are offered (SB-5).
 systemctl enable fwupd-refresh.timer
-# Every kernel module must be signed by a key the boot chain trusts (SB-1): Fedora's, or uBlue's,
-# which signs the NVIDIA modules and is enrolled as a MOK. With Secure Boot on, the kernel
-# refuses any other module. Not traced: it's one line per module.
+# Every kernel module must be signed by Fedora's kernel signing key (SB-1). With Secure Boot
+# on, the kernel refuses any unsigned module. Not traced: it's one line per module.
 { set +x; } 2>/dev/null
 untrusted=$(find /usr/lib/modules -name '*.ko*' | while read -r module; do
     case "$(modinfo -F signer "${module}")" in
-    "Fedora kernel signing key" | "ublue kernel") ;;
+    "Fedora kernel signing key") ;;
     *) echo "${module}" ;;
     esac
 done)
 set -x
 [[ -z "${untrusted}" ]] || { echo "kernel modules Secure Boot would refuse:" >&2; echo "${untrusted}" >&2; exit 1; }
-
-# The NVIDIA kmod must match the driver userspace exactly.
-if [[ "${VARIANT}" == arcos-nvidia ]]; then
-    kmod_version=$(rpm -q --qf '%{VERSION}' kmod-nvidia)
-    driver_version=$(rpm -q --qf '%{VERSION}' nvidia-driver)
-    [[ "${kmod_version}" == "${driver_version}" ]] || { echo "kmod-nvidia ${kmod_version} != nvidia-driver ${driver_version}" >&2; exit 1; }
-fi
 
 # Build leftovers: dnf state, runtime-only directories, and root's home directory don't belong in
 # the image. Package scripts leave entries in /run, /tmp, and /var/roothome; clear them all

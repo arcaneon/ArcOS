@@ -1,0 +1,24 @@
+# arcos-nvidia: the arcos image plus uBlue's pre-signed NVIDIA open kmods, driver,
+# nvidia-container-toolkit, and NVIDIA's official CUDA/cuDNN toolkit (build_files/nvidia.sh).
+# Built FROM a finished arcos image, so it shares all of arcos's rechunked layers.
+
+# localhost/arcos:latest (the Justfile), or ghcr.io/arcaneon/arcos by digest (CI).
+ARG BASE_IMAGE
+# ghcr.io/ublue-os/akmods-nvidia-open:main-45 (pinned by digest in CI).
+ARG AKMODS_NVIDIA_IMAGE="ghcr.io/ublue-os/akmods-nvidia-open:main-45"
+
+FROM ${AKMODS_NVIDIA_IMAGE} AS akmods-nvidia
+
+FROM scratch AS ctx
+COPY build_files/nvidia.sh /
+COPY system_files_nvidia /system_files_nvidia
+
+FROM ${BASE_IMAGE}
+
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=akmods-nvidia,source=/,target=/run/akmods-nvidia \
+    --mount=type=cache,dst=/var/cache \
+    --mount=type=cache,dst=/var/log \
+    /ctx/nvidia.sh
+
+RUN ["bootc", "container", "lint", "--fatal-warnings"]
