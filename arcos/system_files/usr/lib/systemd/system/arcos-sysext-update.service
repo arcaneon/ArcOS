@@ -1,0 +1,20 @@
+[Unit]
+Description=Fetch and update ArcOS compute system extensions
+ConditionKernelCommandLine=!systemd.sysext=0
+Wants=network-online.target
+After=network-online.target systemd-sysext.service
+StartLimitIntervalSec=30min
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/arcos/arcos-sysext sync
+TimeoutStartSec=20min
+Restart=on-failure
+RestartSec=5min
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

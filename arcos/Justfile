@@ -1,7 +1,6 @@
 # Image variants:
-#   arcos         from quay.io/fedora-ostree-desktops/base-atomic:45
-#   arcos-nvidia  arcos plus NVIDIA open kmods, driver and CUDA (Containerfile.nvidia)
-#   arcos-rocm    arcos plus AMD's ROCm (Containerfile.rocm)
+#   arcos         from quay.io/fedora-ostree-desktops/base-atomic:45 (ROCm via sysext)
+#   arcos-nvidia  arcos plus NVIDIA open kmods, driver and container toolkit (CUDA via sysext)
 variant := "arcos-nvidia"
 
 # Registry the installed system updates from (`bootc upgrade`).
@@ -16,18 +15,17 @@ default:
 build variant=variant:
     #!/usr/bin/bash
     set -euo pipefail
-    # --no-hostname: the build removes /etc/hostname (build_files/system.sh, nvidia.sh, rocm.sh).
-    # arcos-nvidia and arcos-rocm build on top of localhost/arcos:latest, so build arcos first.
+    # --no-hostname: the build removes /etc/hostname (build_files/system.sh, nvidia.sh).
+    # arcos-nvidia builds on top of localhost/arcos:latest, so build arcos first.
     if [[ "{{ variant }}" == arcos-nvidia ]]; then
         exec podman build --pull=newer --no-hostname --file Containerfile.nvidia \
             --build-arg BASE_IMAGE=localhost/arcos:latest \
             --build-arg AKMODS_NVIDIA_IMAGE=ghcr.io/ublue-os/akmods-nvidia-open:main-45 \
             --tag localhost/arcos-nvidia:latest .
     fi
-    if [[ "{{ variant }}" == arcos-rocm ]]; then
-        exec podman build --pull=never --no-hostname --file Containerfile.rocm \
-            --build-arg BASE_IMAGE=localhost/arcos:latest \
-            --tag localhost/arcos-rocm:latest .
+    if [[ "{{ variant }}" != arcos ]]; then
+        echo "variant must be arcos or arcos-nvidia, got '{{ variant }}'" >&2
+        exit 1
     fi
     exec podman build --pull=newer --no-hostname --build-context rpms=../copr/output/rpms \
         --build-arg ARCOS_REPO=local \

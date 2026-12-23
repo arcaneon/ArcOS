@@ -1,0 +1,23 @@
+[Unit]
+Description=Update shared library cache after merging system extensions
+Documentation=man:systemd-sysext(8) man:ldconfig(8)
+ConditionDirectoryNotEmpty=|/etc/extensions
+ConditionDirectoryNotEmpty=|/run/extensions
+ConditionDirectoryNotEmpty=|/var/lib/extensions
+ConditionDirectoryNotEmpty=|/var/lib/extensions.mutable
+ConditionKernelCommandLine=!systemd.sysext=0
+DefaultDependencies=no
+After=systemd-sysext.service
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/sbin/ldconfig
+ProtectHome=yes
+PrivateNetwork=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=sysinit.target

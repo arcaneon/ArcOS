@@ -1,6 +1,7 @@
-# arcos-nvidia: the arcos image plus uBlue's pre-signed NVIDIA open kmods, driver,
-# nvidia-container-toolkit, and NVIDIA's official CUDA/cuDNN toolkit (build_files/nvidia.sh).
-# Built FROM a finished arcos image, so it shares all of arcos's rechunked layers.
+# arcos-nvidia: the arcos image plus uBlue's pre-signed NVIDIA open kmods, driver, and
+# nvidia-container-toolkit (build_files/nvidia.sh). CUDA/cuDNN are delivered via the arcos-cuda
+# systemd-sysext (auto-enabled on this variant).
+# Built FROM a finished arcos image and rechunked by package in CI.
 
 # localhost/arcos:latest (the Justfile), or ghcr.io/arcaneon/arcos by digest (CI).
 ARG BASE_IMAGE

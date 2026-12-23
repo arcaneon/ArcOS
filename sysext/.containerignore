@@ -1,0 +1,3 @@
+output/
+*.raw
+*.sha256

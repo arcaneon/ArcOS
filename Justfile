@@ -4,6 +4,7 @@
 
 mod arcos
 mod copr
+mod sysext
 
 [private]
 default:

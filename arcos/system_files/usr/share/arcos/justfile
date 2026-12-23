@@ -58,3 +58,27 @@ disable-ssh:
     sudo firewall-cmd --permanent --remove-service=ssh
     sudo firewall-cmd --reload
     echo "SSH is off."
+
+# Enable, fetch (verified), and activate the NVIDIA CUDA + cuDNN compute sysext
+enable-cuda:
+    sudo /usr/libexec/arcos/arcos-sysext enable cuda
+
+# Disable and remove the NVIDIA CUDA + cuDNN compute sysext
+disable-cuda:
+    sudo /usr/libexec/arcos/arcos-sysext disable cuda
+
+# Enable, fetch (verified), and activate the AMD ROCm compute sysext
+enable-rocm:
+    sudo /usr/libexec/arcos/arcos-sysext enable rocm
+
+# Disable and remove the AMD ROCm compute sysext
+disable-rocm:
+    sudo /usr/libexec/arcos/arcos-sysext disable rocm
+
+# Check for and apply updates to enabled compute sysexts now
+update-sysext:
+    sudo /usr/libexec/arcos/arcos-sysext update
+
+# Show compute sysext policy, installed status, and active systemd-sysext mounts
+sysext-status:
+    /usr/libexec/arcos/arcos-sysext status

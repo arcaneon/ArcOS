@@ -1,0 +1,19 @@
+# arcos-cuda systemd-sysext: official NVIDIA CUDA + cuDNN packed as a rootless, SELinux-labeled
+# EROFS `.raw` image inside a minimal `FROM scratch` OCI artifact.
+#
+# Built against the `arcos` base image so only the delta `/usr` files are included.
+
+ARG BASE_IMAGE
+
+FROM scratch AS ctx
+COPY build_files/pack-sysext.sh /
+COPY build_files/build-cuda.sh /
+
+FROM ${BASE_IMAGE} AS builder
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=cache,id=sysext-cuda-cache,dst=/var/cache \
+    --mount=type=cache,id=sysext-cuda-log,dst=/var/log \
+    /ctx/build-cuda.sh
+
+FROM scratch
+COPY --from=builder /out/artifact/ /
