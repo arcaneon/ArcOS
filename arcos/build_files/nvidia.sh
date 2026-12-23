@@ -35,10 +35,23 @@ kernel_before=$(rpm -q kernel-core)
 # Installs nvidia-container-toolkit.repo, CDI refresh preset, and nvidia-container SELinux policy.
 dnf5 -y install "${akmods}/rpms/ublue-os"/ublue-os-nvidia-addons-*.rpm
 
-# NVIDIA's official upstream repo for nvidia-driver-selinux (no negativo17.org). Removed right
-# after install so the image only ships Fedora's repos.
-dnf5 -y config-manager addrepo \
-    --from-repofile=https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/cuda-rhel10.repo
+# NVIDIA's official upstream repo for nvidia-driver-selinux (no negativo17.org). Pin-verify
+# and import NVIDIA's EL10 OpenPGP key (327FC5D76A76DC2099AEF71F7ABC4241CDF6BA43) without
+# gpgkey= so dnf5 verifies against the exact pinned key (SECURITY.md SC-5/SC-7). Repo file is
+# removed right after install so the image only ships Fedora's repos.
+curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/CDF6BA43.pub \
+    -o /tmp/nvidia-cuda-rhel10.pub
+echo "afbea87d3b979b3788ef34223aeeb323ade481128e2c133723ae99b8a51368bb  /tmp/nvidia-cuda-rhel10.pub" \
+    | sha256sum -c -
+rpm --import /tmp/nvidia-cuda-rhel10.pub
+rm -f /tmp/nvidia-cuda-rhel10.pub
+cat > /etc/yum.repos.d/cuda-rhel10.repo <<'EOF'
+[cuda-rhel10-x86_64]
+name=cuda-rhel10-x86_64
+baseurl=https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64
+enabled=1
+gpgcheck=1
+EOF
 
 # 32-bit Mesa libraries for multilib Vulkan/OpenGL apps alongside the 32-bit NVIDIA driver libs.
 dnf5 -y install \

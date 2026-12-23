@@ -7,11 +7,26 @@ set -xeuo pipefail
 # shellcheck disable=SC1091
 source /ctx/pack-sysext.sh
 
+# Pin-verify and pre-import NVIDIA's official EL10 OpenPGP key (SECURITY.md SC-5/SC-7) before
+# snapshotting RPMs: fingerprint 327FC5D76A76DC2099AEF71F7ABC4241CDF6BA43 ("Kitmaker (EL 10)").
+# Omitting gpgkey= in the repo file prevents dnf5 from auto-importing any unpinned key later.
+curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/CDF6BA43.pub \
+    -o /tmp/nvidia-cuda-rhel10.pub
+echo "afbea87d3b979b3788ef34223aeeb323ade481128e2c133723ae99b8a51368bb  /tmp/nvidia-cuda-rhel10.pub" \
+    | sha256sum -c -
+rpm --import /tmp/nvidia-cuda-rhel10.pub
+rm -f /tmp/nvidia-cuda-rhel10.pub
+
 sysext_snapshot_before
 
-# Official NVIDIA CUDA repo (gpgcheck=1).
-dnf5 -y config-manager addrepo \
-    --from-repofile=https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/cuda-rhel10.repo
+# Official NVIDIA CUDA repo with strict signature verification against the pre-imported key.
+cat > /etc/yum.repos.d/cuda-rhel10.repo <<'EOF'
+[cuda-rhel10-x86_64]
+name=cuda-rhel10-x86_64
+baseurl=https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64
+enabled=1
+gpgcheck=1
+EOF
 
 cuda_ver=$(dnf5 -q repoquery --repo=cuda-rhel10-x86_64 --latest-limit=1 --qf '%{version}\n' cuda-toolkit | awk -F. '{print $1"-"$2}')
 cuda_major=${cuda_ver%%-*}
