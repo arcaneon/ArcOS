@@ -1,0 +1,365 @@
+#!/usr/bin/bash
+# Manages ArcOS compute systemd-sysext images (arcos-cuda, arcos-rocm).
+#
+# Images are published to ghcr.io/arcaneon/sysext-<name>:<VERSION_ID> as FROM scratch OCI
+# artifacts carrying a signed EROFS `.raw` and its `.sha256`. Every download runs through
+# `skopeo --policy /etc/containers/policy.json copy`, enforcing the same cosign signature
+# policy (/etc/pki/containers/arcos*.pub) that bootc uses for OS updates.
+set -euo pipefail
+umask 022
+export PATH=/usr/sbin:/usr/bin
+
+EXTENSIONS=(cuda rocm)
+STATE_DIR=/var/lib/arcos/sysext
+CONFIG_DIR=/etc/arcos/sysext
+DEFAULT_DIR=/usr/lib/arcos/sysext/default.d
+EXT_DIR=/var/lib/extensions
+LOCK_FILE=/run/lock/arcos-sysext.lock
+POLICY_FILE=/etc/containers/policy.json
+TMPDIRS_WORK=()
+
+cleanup() {
+    local d
+    for d in "${TMPDIRS_WORK[@]}"; do
+        [[ -z "${d}" ]] || rm -rf "${d}"
+    done
+}
+trap cleanup EXIT
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: arcos-sysext <command> [args]
+  sync               Reconcile and fetch/stage updates for enabled compute extensions
+  update             Fetch and immediately apply updates for enabled extensions
+  enable <cuda|rocm> Enable, fetch, and activate an extension
+  disable <cuda|rocm> Disable and remove an extension
+  refresh            Force re-merge extensions, tmpfiles, and ldconfig cache
+  status             Show desired, installed, and active extension state
+EOF
+    exit 2
+}
+
+validate_ext() {
+    case "${1:-}" in
+    cuda | rocm) ;;
+    *) echo "arcos-sysext: extension must be 'cuda' or 'rocm', got '${1:-}'" >&2; exit 2 ;;
+    esac
+}
+
+require_root() {
+    [[ "${EUID}" -eq 0 ]] || { echo "arcos-sysext: must be run as root" >&2; exit 1; }
+}
+
+acquire_lock() {
+    mkdir -p "$(dirname "${LOCK_FILE}")"
+    exec 9>"${LOCK_FILE}"
+    flock -w 30 -x 9 || {
+        echo "arcos-sysext: timed out waiting for ${LOCK_FILE}" >&2
+        exit 1
+    }
+}
+
+os_version_id() {
+    local vid
+    # shellcheck disable=SC1091
+    vid=$(. /usr/lib/os-release && printf '%s' "${VERSION_ID}")
+    [[ -n "${vid}" ]] || { echo "arcos-sysext: failed to read VERSION_ID from /usr/lib/os-release" >&2; exit 1; }
+    printf '%s' "${vid}"
+}
+
+sysext_disabled_by_cmdline() {
+    grep -qw 'systemd\.sysext=0' /proc/cmdline 2>/dev/null
+}
+
+# Prints the reason an extension is desired (or returns 1 if not desired).
+desired_reason() {
+    local ext=$1
+    if [[ -e "${CONFIG_DIR}/${ext}.disabled" ]]; then
+        return 1
+    fi
+    if [[ -e "${CONFIG_DIR}/${ext}.enabled" ]]; then
+        echo "enabled"
+        return 0
+    fi
+    if [[ -e "${DEFAULT_DIR}/${ext}" ]]; then
+        echo "default"
+        return 0
+    fi
+    # Auto-enable ROCm on non-NVIDIA ArcOS systems with an AMD KFD compute device.
+    if [[ "${ext}" == rocm && -e /dev/kfd && ! -e "${DEFAULT_DIR}/cuda" ]]; then
+        echo "auto (/dev/kfd)"
+        return 0
+    fi
+    return 1
+}
+
+is_merged() {
+    local ext=$1
+    [[ -e "/usr/lib/extension-release.d/extension-release.arcos-${ext}" ]]
+}
+
+is_staged() {
+    local ext=$1
+    local inst="" app=""
+    [[ -f "${STATE_DIR}/${ext}.digest" ]] && inst=$(<"${STATE_DIR}/${ext}.digest")
+    [[ -f "${STATE_DIR}/${ext}.applied" ]] && app=$(<"${STATE_DIR}/${ext}.applied")
+    [[ -n "${inst}" && "${inst}" != "${app}" ]]
+}
+
+record_applied_digests() {
+    local ext
+    install -d -m 0755 "${STATE_DIR}"
+    for ext in "${EXTENSIONS[@]}"; do
+        if is_merged "${ext}" && [[ -f "${STATE_DIR}/${ext}.digest" ]]; then
+            cp -f "${STATE_DIR}/${ext}.digest" "${STATE_DIR}/${ext}.applied"
+        elif ! is_merged "${ext}"; then
+            rm -f "${STATE_DIR}/${ext}.applied"
+        fi
+    done
+}
+
+# Verify EROFS superblock magic (0xe0f5e1e2 little-endian at byte offset 1024).
+verify_erofs_magic() {
+    local raw=$1
+    local magic
+    magic=$(od -An -tx4 -j 1024 -N 4 "${raw}" | tr -d '[:space:]')
+    [[ "${magic}" == "e0f5e1e2" ]] || {
+        echo "arcos-sysext: ${raw} is not a valid EROFS image (magic=${magic:-empty})" >&2
+        return 1
+    }
+}
+
+# Assert /etc/containers/policy.json still requires sigstoreSigned for ghcr.io/arcaneon
+# so local edits to /etc cannot cause skopeo to fail open to insecureAcceptAnything.
+verify_policy_enforced() {
+    jq -e '.transports.docker["ghcr.io/arcaneon"][0].type == "sigstoreSigned"' \
+        "${POLICY_FILE}" > /dev/null || {
+        echo "arcos-sysext: refusing to pull without sigstoreSigned rule for ghcr.io/arcaneon in ${POLICY_FILE}" >&2
+        return 1
+    }
+}
+
+refresh_sysext() {
+    if sysext_disabled_by_cmdline; then
+        echo "arcos-sysext: systemd.sysext=0 on kernel command line; skipping merge"
+        return 0
+    fi
+    systemd-sysext --always-refresh=yes refresh
+    local conf
+    for conf in /usr/lib/tmpfiles.d/arcos-cuda.conf /usr/lib/tmpfiles.d/arcos-rocm.conf; do
+        if [[ -f "${conf}" ]]; then
+            systemd-tmpfiles --create "${conf}"
+        fi
+    done
+    /sbin/ldconfig
+    record_applied_digests
+}
+
+remove_ext_files() {
+    local ext=$1
+    rm -f "${EXT_DIR}/arcos-${ext}.raw" "${STATE_DIR}/${ext}.digest" "${STATE_DIR}/${ext}.applied"
+    if [[ "${ext}" == cuda && -L /var/usrlocal/cuda ]]; then
+        rm -f /var/usrlocal/cuda
+    elif [[ "${ext}" == rocm && -f /etc/OpenCL/vendors/amdocl64.icd ]]; then
+        rm -f /etc/OpenCL/vendors/amdocl64.icd
+    fi
+}
+
+update_ext() {
+    local ext=$1
+    local apply_now=${2:-false}
+    local version_id repo remote_digest installed_digest raw_path digest_path
+    local workdir layer_digest was_merged sha_line
+
+    version_id=$(os_version_id)
+    repo="ghcr.io/arcaneon/sysext-${ext}"
+    raw_path="${EXT_DIR}/arcos-${ext}.raw"
+    digest_path="${STATE_DIR}/${ext}.digest"
+
+    remote_digest=$(skopeo --command-timeout 2m inspect --format '{{.Digest}}' "docker://${repo}:${version_id}")
+    [[ "${remote_digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+        echo "arcos-sysext: unexpected digest '${remote_digest}' for ${repo}:${version_id}" >&2
+        return 1
+    }
+
+    installed_digest=""
+    if [[ -f "${digest_path}" ]]; then
+        installed_digest=$(<"${digest_path}")
+    fi
+
+    if [[ "${installed_digest}" == "${remote_digest}" && -s "${raw_path}" ]]; then
+        if ! is_merged "${ext}"; then
+            echo "arcos-${ext}: installed (${remote_digest}) but not active; activating"
+            refresh_sysext
+        elif [[ "${apply_now}" == true ]] && is_staged "${ext}"; then
+            echo "arcos-${ext}: applying staged update (${remote_digest})"
+            refresh_sysext
+        else
+            echo "arcos-${ext}: already up to date (${remote_digest})"
+        fi
+        return 0
+    fi
+
+    verify_policy_enforced
+
+    was_merged=false
+    if is_merged "${ext}"; then
+        was_merged=true
+    fi
+
+    echo "arcos-${ext}: fetching ${repo}@${remote_digest}"
+    workdir=$(mktemp -d /var/tmp/arcos-sysext.XXXXXX)
+    TMPDIRS_WORK+=("${workdir}")
+
+    # Cryptographically verify against /etc/containers/policy.json (arcos*.pub) before extracting.
+    skopeo --command-timeout 15m --policy "${POLICY_FILE}" copy \
+        "docker://${repo}@${remote_digest}" \
+        "dir:${workdir}/img"
+
+    jq -e '.layers | length == 1' "${workdir}/img/manifest.json" > /dev/null || {
+        echo "arcos-sysext: expected single-layer OCI artifact for ${repo}@${remote_digest}" >&2
+        rm -rf "${workdir}"
+        return 1
+    }
+    layer_digest=$(jq -er '.layers[0].digest | sub("^sha256:"; "")' "${workdir}/img/manifest.json")
+    [[ "${layer_digest}" =~ ^[0-9a-f]{64}$ ]] || {
+        echo "arcos-sysext: invalid layer digest '${layer_digest}'" >&2
+        rm -rf "${workdir}"
+        return 1
+    }
+
+    mkdir -p "${workdir}/extract"
+    tar --no-same-owner --no-same-permissions --no-overwrite-dir \
+        -C "${workdir}/extract" \
+        -xf "${workdir}/img/${layer_digest}" \
+        "arcos-${ext}.raw" "arcos-${ext}.raw.sha256"
+
+    # Reject symlinks/devices and validate checksum manifest targets only arcos-${ext}.raw.
+    [[ -f "${workdir}/extract/arcos-${ext}.raw" && ! -L "${workdir}/extract/arcos-${ext}.raw" ]] || {
+        echo "arcos-sysext: extracted arcos-${ext}.raw is not a regular file" >&2
+        rm -rf "${workdir}"
+        return 1
+    }
+    [[ -f "${workdir}/extract/arcos-${ext}.raw.sha256" && ! -L "${workdir}/extract/arcos-${ext}.raw.sha256" ]] || {
+        echo "arcos-sysext: extracted arcos-${ext}.raw.sha256 is not a regular file" >&2
+        rm -rf "${workdir}"
+        return 1
+    }
+    sha_line=$(<"${workdir}/extract/arcos-${ext}.raw.sha256")
+    [[ "${sha_line}" =~ ^[0-9a-f]{64}[[:space:]][[:space:]]arcos-${ext}\.raw$ ]] || {
+        echo "arcos-sysext: unexpected checksum format in arcos-${ext}.raw.sha256" >&2
+        rm -rf "${workdir}"
+        return 1
+    }
+    (cd "${workdir}/extract" && sha256sum -c "arcos-${ext}.raw.sha256")
+    verify_erofs_magic "${workdir}/extract/arcos-${ext}.raw"
+
+    install -d -m 0755 "${EXT_DIR}" "${STATE_DIR}"
+    chmod 0644 "${workdir}/extract/arcos-${ext}.raw"
+    mv "${workdir}/extract/arcos-${ext}.raw" "${EXT_DIR}/.arcos-${ext}.raw.new"
+    if command -v selinuxenabled > /dev/null 2>&1 && selinuxenabled; then
+        restorecon "${EXT_DIR}/.arcos-${ext}.raw.new"
+    fi
+    mv -f "${EXT_DIR}/.arcos-${ext}.raw.new" "${raw_path}"
+    printf '%s\n' "${remote_digest}" > "${digest_path}"
+    rm -rf "${workdir}"
+
+    if [[ "${was_merged}" == false || "${apply_now}" == true ]]; then
+        echo "arcos-${ext}: activating extension"
+        refresh_sysext
+    else
+        echo "arcos-${ext}: staged update (${remote_digest}); takes effect on next reboot (or run: ujust update-sysext)"
+    fi
+}
+
+cmd_sync() {
+    local apply_now=${1:-false}
+    local ext rc=0 removed=false
+    require_root
+    acquire_lock
+    for ext in "${EXTENSIONS[@]}"; do
+        if desired_reason "${ext}" > /dev/null; then
+            update_ext "${ext}" "${apply_now}" || rc=1
+        elif [[ -e "${EXT_DIR}/arcos-${ext}.raw" ]] && \
+             [[ -f "${STATE_DIR}/${ext}.digest" || -e "${CONFIG_DIR}/${ext}.disabled" ]]; then
+            echo "arcos-${ext}: no longer enabled; removing managed extension"
+            remove_ext_files "${ext}"
+            removed=true
+        fi
+    done
+    if [[ "${removed}" == true ]]; then
+        refresh_sysext
+    fi
+    return "${rc}"
+}
+
+cmd_enable() {
+    local ext=${1:-}
+    validate_ext "${ext}"
+    require_root
+    acquire_lock
+    install -d -m 0755 "${CONFIG_DIR}"
+    rm -f "${CONFIG_DIR}/${ext}.disabled"
+    : > "${CONFIG_DIR}/${ext}.enabled"
+    update_ext "${ext}" true
+}
+
+cmd_disable() {
+    local ext=${1:-}
+    validate_ext "${ext}"
+    require_root
+    acquire_lock
+    install -d -m 0755 "${CONFIG_DIR}"
+    rm -f "${CONFIG_DIR}/${ext}.enabled"
+    : > "${CONFIG_DIR}/${ext}.disabled"
+    remove_ext_files "${ext}"
+    refresh_sysext
+    echo "arcos-${ext}: disabled and removed"
+}
+
+cmd_refresh() {
+    require_root
+    acquire_lock
+    refresh_sysext
+}
+
+cmd_status() {
+    local ext reason state installed active digest
+    printf '%-10s %-16s %-10s %-10s %s\n' "EXTENSION" "POLICY" "INSTALLED" "ACTIVE" "DIGEST"
+    for ext in "${EXTENSIONS[@]}"; do
+        if reason=$(desired_reason "${ext}"); then
+            state="${reason}"
+        elif [[ -e "${CONFIG_DIR}/${ext}.disabled" ]]; then
+            state="disabled"
+        else
+            state="off"
+        fi
+        installed=$([[ -s "${EXT_DIR}/arcos-${ext}.raw" ]] && echo "yes" || echo "no")
+        if is_merged "${ext}"; then
+            if is_staged "${ext}"; then
+                active="staged"
+            else
+                active="yes"
+            fi
+        else
+            active="no"
+        fi
+        digest="-"
+        if [[ -f "${STATE_DIR}/${ext}.digest" ]]; then
+            digest=$(cut -c1-19 "${STATE_DIR}/${ext}.digest")
+        fi
+        printf '%-10s %-16s %-10s %-10s %s\n' "arcos-${ext}" "${state}" "${installed}" "${active}" "${digest}"
+    done
+    echo
+    systemd-sysext status --no-pager || true
+}
+
+case "${1:-}" in
+sync) cmd_sync false ;;
+update) cmd_sync true ;;
+enable) cmd_enable "${2:-}" ;;
+disable) cmd_disable "${2:-}" ;;
+refresh) cmd_refresh ;;
+status) cmd_status ;;
+*) usage ;;
+esac

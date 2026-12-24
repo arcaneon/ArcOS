@@ -1,6 +1,7 @@
 #!/usr/bin/bash
-# NVIDIA driver, pre-signed open kmods (from uBlue's akmods-nvidia-open), container toolkit,
-# and CUDA/cuDNN from NVIDIA's official upstream repo. Built on top of the arcos image.
+# NVIDIA driver, pre-signed open kmods (from uBlue's akmods-nvidia-open), and container toolkit.
+# Built on top of the arcos image. CUDA/cuDNN are delivered separately via the arcos-cuda
+# systemd-sysext (auto-enabled by system_files_nvidia/usr/lib/arcos/sysext/default.d/cuda).
 set -xeuo pipefail
 
 akmods=/run/akmods-nvidia
@@ -34,11 +35,23 @@ kernel_before=$(rpm -q kernel-core)
 # Installs nvidia-container-toolkit.repo, CDI refresh preset, and nvidia-container SELinux policy.
 dnf5 -y install "${akmods}/rpms/ublue-os"/ublue-os-nvidia-addons-*.rpm
 
-# NVIDIA's official upstream repo for nvidia-driver-selinux, CUDA toolkit, and cuDNN (no
-# negativo17.org). cuda-rhel10 carries both CUDA 13.x and libcudnn9-devel-cuda-13; removed at
-# the end of this script so it isn't left configured on the installed system.
-dnf5 -y config-manager addrepo \
-    --from-repofile=https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/cuda-rhel10.repo
+# NVIDIA's official upstream repo for nvidia-driver-selinux (no negativo17.org). Pin-verify
+# and import NVIDIA's EL10 OpenPGP key (327FC5D76A76DC2099AEF71F7ABC4241CDF6BA43) without
+# gpgkey= so dnf5 verifies against the exact pinned key (SECURITY.md SC-5/SC-7). Repo file is
+# removed right after install so the image only ships Fedora's repos.
+curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64/CDF6BA43.pub \
+    -o /tmp/nvidia-cuda-rhel10.pub
+echo "afbea87d3b979b3788ef34223aeeb323ade481128e2c133723ae99b8a51368bb  /tmp/nvidia-cuda-rhel10.pub" \
+    | sha256sum -c -
+rpm --import /tmp/nvidia-cuda-rhel10.pub
+rm -f /tmp/nvidia-cuda-rhel10.pub
+cat > /etc/yum.repos.d/cuda-rhel10.repo <<'EOF'
+[cuda-rhel10-x86_64]
+name=cuda-rhel10-x86_64
+baseurl=https://developer.download.nvidia.com/compute/cuda/repos/rhel10/x86_64
+enabled=1
+gpgcheck=1
+EOF
 
 # 32-bit Mesa libraries for multilib Vulkan/OpenGL apps alongside the 32-bit NVIDIA driver libs.
 dnf5 -y install \
@@ -61,36 +74,10 @@ dnf5 -y install --enablerepo=nvidia-container-toolkit \
     "${akmods}/rpms/kmods/kmod-nvidia-${KERNEL_VERSION}-${NVIDIA_AKMOD_VERSION}.${DIST_ARCH}.rpm" \
     nvidia-driver-selinux nvidia-container-toolkit egl-wayland libva-nvidia-driver
 
-# CUDA compiler, dev libraries, CLI tools, and cuDNN from NVIDIA's official repo (skipping the
-# ~2.7 GiB nsight GUI profilers that cuda-toolkit pulls into /opt/nvidia). The driver stays
-# pinned to the akmods build. /usr/local -> ../var/usrlocal is dangling on bootc images until
-# created; create it for unpack, then relocate /var/usrlocal/cuda-* into /usr/lib so bootc lint
-# passes and OS updates replace CUDA atomically. tmpfiles.d/arcos-cuda.conf exposes
-# /usr/local/cuda at boot.
-cuda_ver=$(dnf5 -q repoquery --repo=cuda-rhel10-x86_64 --latest-limit=1 --qf '%{version}\n' cuda-toolkit | awk -F. '{print $1"-"$2}')
-cuda_major=${cuda_ver%%-*}
-mkdir -p /var/usrlocal
-dnf5 -y install --setopt=install_weak_deps=False \
-    --exclude='kmod-nvidia*,nvidia-driver*,nvidia-kmod*,libnvidia*,nvidia-open*' \
-    "cuda-compiler-${cuda_ver}" \
-    "cuda-libraries-devel-${cuda_ver}" \
-    "cuda-command-line-tools-${cuda_ver}" \
-    "cuda-nvml-devel-${cuda_ver}" \
-    "libcudnn9-devel-cuda-${cuda_major}"
-
 # Remove the temporary upstream repo file so the installed image only ships Fedora's repos.
 rm -f /etc/yum.repos.d/cuda-rhel10.repo
 
-cuda_dir=$(readlink -f /var/usrlocal/cuda)
-[[ -d "${cuda_dir}" && ! -L "${cuda_dir}" ]] || { echo "expected real directory behind /var/usrlocal/cuda, got '${cuda_dir}'" >&2; exit 1; }
-cuda_name=$(basename "${cuda_dir}")
-mv "${cuda_dir}" "/usr/lib/${cuda_name}"
-ln -sfn "${cuda_name}" /usr/lib/cuda
-test -x /usr/lib/cuda/bin/nvcc
-rm -rf /var/usrlocal /etc/alternatives/cuda /etc/alternatives/cuda-*
-rm -f /etc/ld.so.conf.d/*cuda*.conf /etc/ld.so.conf.d/gds-*.conf
-
-# Overlay NVIDIA and CUDA configs (MOK cert, Wayland/VA-API env, PATH, ldconfig, tmpfiles.d).
+# Overlay NVIDIA configs (MOK cert, Wayland/VA-API env, default arcos-cuda sysext marker).
 cp -avf /ctx/system_files_nvidia/. /
 ldconfig
 

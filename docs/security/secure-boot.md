@@ -153,7 +153,7 @@ overwrites the trust lists with its built-in ones. So each step comes where noth
 2. **Boot the newest ArcOS image** (`rpm-ostree upgrade`, then reboot).
 3. **Run `ujust enable-secure-boot`.** On `arcos-nvidia` it queues the NVIDIA key: reboot, and in
    MokManager choose *Enroll MOK → Continue → Yes*, type `universalblue`, then *Reboot*. On
-   `arcos` and `arcos-rocm` there is nothing to enroll.
+   `arcos` there is nothing to enroll.
 4. **Turn Secure Boot on** in the firmware setup, with the factory keys (SB-4). Install the default
    keys only if the firmware has none.
 5. **Check** after booting as usual (the disk passphrase is unchanged): `mokutil --sb-state` says

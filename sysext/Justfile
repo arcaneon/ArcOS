@@ -1,0 +1,36 @@
+# systemd-sysext compute extensions for ArcOS (`arcos-cuda`, `arcos-rocm`).
+#
+# Built rootless from the base `arcos` image so each EROFS `.raw` carries only the
+# delta `/usr` files (with SELinux labels embedded via `mkfs.erofs --file-contexts`).
+
+extension := "rocm"
+base_image := "localhost/arcos:latest"
+
+[private]
+default:
+    @just --list
+
+# Build a sysext OCI image (`cuda` or `rocm`) and extract its `.raw` to output/
+build ext=extension base=base_image:
+    #!/usr/bin/bash
+    set -euo pipefail
+    case "{{ ext }}" in
+    cuda | rocm) ;;
+    *) echo "extension must be cuda or rocm, got '{{ ext }}'" >&2; exit 1 ;;
+    esac
+    mkdir -p output
+    podman build --pull=never --no-hostname \
+        --file "Containerfile.{{ ext }}" \
+        --build-arg "BASE_IMAGE={{ base }}" \
+        --tag "localhost/sysext-{{ ext }}:latest" \
+        .
+    cid=$(podman create "localhost/sysext-{{ ext }}:latest" /unused)
+    trap 'podman rm -f "${cid}" > /dev/null 2>&1 || true' EXIT
+    podman cp "${cid}:/arcos-{{ ext }}.raw" "output/arcos-{{ ext }}.raw"
+    podman cp "${cid}:/arcos-{{ ext }}.raw.sha256" "output/arcos-{{ ext }}.raw.sha256"
+    (cd output && sha256sum -c "arcos-{{ ext }}.raw.sha256")
+    ls -lh "output/arcos-{{ ext }}.raw"
+
+# Remove extracted `.raw` outputs
+clean:
+    rm -rf output/

@@ -1,7 +1,6 @@
 # ArcOS: Fedora Atomic (bootc) images, built with `just build <variant>`:
-#   arcos         from quay.io/fedora-ostree-desktops/base-atomic:45
-#   arcos-nvidia  arcos plus NVIDIA open kmods, driver and CUDA (Containerfile.nvidia)
-#   arcos-rocm    arcos plus AMD's ROCm (Containerfile.rocm)
+#   arcos         from quay.io/fedora-ostree-desktops/base-atomic:45 (AMD/Intel; ROCm via sysext)
+#   arcos-nvidia  arcos plus NVIDIA open kmods, driver and container toolkit (CUDA via sysext)
 #
 # Each build step gets its own scratch context stage, so editing one step's script only
 # rebuilds that step and the ones after it.

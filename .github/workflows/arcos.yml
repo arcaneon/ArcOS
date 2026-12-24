@@ -1,6 +1,7 @@
 # Builds the ArcOS images (arcos/) and publishes them to ghcr.io/arcaneon/<variant>: arcos from
-# Fedora's daily base-atomic:45 (rechunked by package), then arcos-nvidia and arcos-rocm layered
-# directly on top of the signed arcos image. The steps for one image are in build.yml.
+# Fedora's daily base-atomic:45, then arcos-nvidia on top of the signed arcos image, each
+# rechunked by package. Compute toolkits (CUDA, ROCm) are built separately as systemd-sysext
+# images by sysext.yml. The steps for one image are in build.yml.
 #
 # Runs daily at 04:00 UTC (shortly after Fedora publishes base-atomic:45 at ~02:25 UTC) and
 # rebuilds only variants whose inputs changed since the published image (arcos/scripts/ci-inputs.sh).
@@ -58,20 +59,16 @@ jobs:
       variant: arcos
     secrets: inherit
 
-  # arcos-nvidia and arcos-rocm are built FROM the published arcos image, so they wait for the
-  # arcos build above and use whatever arcos is published by then (the previous one if this run's
-  # arcos build failed or was skipped, or on PRs).
-  build-variants:
+  # arcos-nvidia is built FROM the published arcos image, so it waits for the arcos build above
+  # and uses whatever arcos is published by then (the previous one if this run's arcos build
+  # failed or was skipped, or on PRs).
+  build-nvidia:
     needs: build
     if: ${{ !cancelled() }}
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [arcos-nvidia, arcos-rocm]
     permissions:
       contents: read
       packages: write
     uses: ./.github/workflows/build.yml
     with:
-      variant: ${{ matrix.variant }}
+      variant: arcos-nvidia
     secrets: inherit

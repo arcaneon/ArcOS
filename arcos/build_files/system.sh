@@ -23,6 +23,17 @@ jq -e '.default[0].type == "reject"' /etc/containers/policy.json
 # Stage OS updates automatically (etc/rpm-ostreed.conf sets AutomaticUpdatePolicy=stage).
 systemctl enable rpm-ostreed-automatic.timer
 
+# Compute systemd-sysext support (arcos-cuda, arcos-rocm): verify required runtime tools are
+# present in the image, merge at boot, refresh ldconfig cache, and keep enabled extensions
+# fetched and updated from signed GHCR artifacts.
+for cmd in skopeo jq zstd tar flock restorecon systemd-sysext systemd-tmpfiles ldconfig od; do
+    command -v "${cmd}" > /dev/null || { echo "missing required tool for arcos-sysext: ${cmd}" >&2; exit 1; }
+done
+systemctl enable systemd-sysext.service
+systemctl enable arcos-sysext-ldconfig.service
+systemctl enable arcos-sysext-update.service
+systemctl enable arcos-sysext-update.timer
+
 # Nothing listens on the network by default (SECURITY.md NW-1, NW-2); `ujust enable-ssh` turns
 # SSH on, key-only (etc/ssh/sshd_config.d/30-arcos.conf). The first boot applies presets, and
 # Fedora's enable sshd, so ArcOS's preset (40-arcos.preset) disables it as well.

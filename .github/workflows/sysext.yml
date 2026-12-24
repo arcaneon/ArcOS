@@ -1,0 +1,122 @@
+# Builds the ArcOS compute systemd-sysext images (sysext/) and publishes them as signed
+# single-layer OCI artifacts to ghcr.io/arcaneon/sysext-<extension>:45 (cuda, rocm).
+#
+# Runs daily at 05:00 UTC (after arcos.yml at 04:00 UTC) and rebuilds only extensions whose
+# upstream CUDA/ROCm packages or sysext/ files changed since the published artifact.
+# "Run workflow" on master builds and publishes right away; PRs build without publishing.
+name: sysext
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - sysext/**
+      - .github/workflows/sysext.yml
+
+concurrency:
+  group: sysext-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        extension: [cuda, rocm]
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/arcaneon/sysext-${{ matrix.extension }}
+      PUBLISH: ${{ github.ref == 'refs/heads/master' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: sigstore/cosign-installer@v4.1.2
+
+      - name: Log in to GHCR
+        run: |
+          mkdir -p ~/.docker
+          echo "REGISTRY_AUTH_FILE=${HOME}/.docker/config.json" >> "${GITHUB_ENV}"
+          echo "${{ github.token }}" |
+            podman login --authfile ~/.docker/config.json ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Check inputs
+        id: inputs
+        env:
+          ARCOS_FORCE: ${{ github.event_name != 'schedule' }}
+        run: sysext/scripts/ci-inputs.sh ${{ matrix.extension }}
+
+      - name: Free disk space
+        if: steps.inputs.outputs.build == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache /usr/local/share/boost /usr/local/share/powershell \
+            /usr/share/swift /usr/lib/jvm /usr/local/lib/node_modules /usr/lib/google-cloud-sdk \
+            /opt/microsoft /opt/google /usr/local/share/chromium /opt/az /opt/pipx /usr/local/julia*
+          df -h /
+
+      - name: Build
+        if: steps.inputs.outputs.build == 'true'
+        run: |
+          # Verify the base arcos image before building the sysext delta against it (SC-3).
+          cosign verify --key arcos/system_files/etc/pki/containers/arcos.pub \
+            "${{ steps.inputs.outputs.base }}" > /dev/null
+
+          podman build --no-hostname \
+            --file "sysext/Containerfile.${{ matrix.extension }}" \
+            --build-arg "BASE_IMAGE=${{ steps.inputs.outputs.base }}" \
+            --label "org.opencontainers.image.title=sysext-${{ matrix.extension }}" \
+            --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            --label "org.opencontainers.image.version=45.$(date -u +%Y%m%d)" \
+            --label "dev.arcaneon.arcos.base=${{ steps.inputs.outputs.base }}" \
+            --label "dev.arcaneon.arcos.inputs=${{ steps.inputs.outputs.inputs }}" \
+            --label "dev.arcaneon.arcos.run=${{ github.run_id }}" \
+            --tag "${IMAGE}:build" \
+            sysext
+
+          # Verify the resulting artifact has exactly one layer (required by arcos-sysext).
+          layers=$(podman inspect --format '{{len .RootFS.Layers}}' "${IMAGE}:build")
+          [[ "${layers}" -eq 1 ]] || { echo "expected 1 layer, got ${layers}" >&2; exit 1; }
+          df -h /
+
+      - name: Push
+        id: push
+        if: steps.inputs.outputs.build == 'true' && env.PUBLISH == 'true'
+        run: |
+          skopeo copy --dest-compress-format zstd --digestfile "${RUNNER_TEMP}/digest" \
+            "containers-storage:${IMAGE}:build" "docker://${IMAGE}:sha-${GITHUB_SHA::7}"
+          echo "digest=$(cat "${RUNNER_TEMP}/digest")" >> "${GITHUB_OUTPUT}"
+
+      # Legacy signature format (a sha256-<digest>.sig tag), matching build.yml and policy.json.
+      - name: Sign
+        if: steps.push.outcome == 'success'
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
+          COSIGN_PASSWORD: ""
+        run: |
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY \
+            --new-bundle-format=false --use-signing-config=false \
+            "${IMAGE}@${{ steps.push.outputs.digest }}"
+
+      - name: Verify signature
+        if: steps.push.outcome == 'success'
+        run: |
+          cosign verify --key arcos/system_files/etc/pki/containers/arcos.pub \
+            "${IMAGE}@${{ steps.push.outputs.digest }}" > /dev/null
+
+      - name: Publish
+        if: steps.push.outcome == 'success'
+        run: |
+          for tag in "45.$(date -u +%Y%m%d)" 45 latest; do
+            skopeo copy --preserve-digests \
+              "docker://${IMAGE}@${{ steps.push.outputs.digest }}" "docker://${IMAGE}:${tag}"
+          done

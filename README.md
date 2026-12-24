@@ -13,8 +13,8 @@ An opinionated Fedora Atomic Desktop.
   - [Caelestia Shell](https://github.com/caelestia-dots/caelestia)
 - Developer Centric
   - Shipped with developer libraries.
-  - GPU compute for AI workflows: the NVIDIA driver and CUDA (`arcos-nvidia`), or AMD's ROCm
-    (`arcos-rocm`).
+  - GPU compute for AI workflows: signed `systemd-sysext` extensions for NVIDIA CUDA/cuDNN
+    (auto-enabled on `arcos-nvidia`) and AMD ROCm (auto-enabled on `arcos` with `/dev/kfd`).
 - Secure by Default
   - [SECURITY.md](SECURITY.md): the security policy every change follows, and how to report a vulnerability.
 
