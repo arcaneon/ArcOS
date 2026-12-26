@@ -1,0 +1,111 @@
+#!/usr/bin/bash
+# Repo-managed pre-commit hook (enabled via `just setup-hooks` -> `git config core.hooksPath .githooks`).
+#
+# Always runs fast syntax checks on staged scripts, GitHub workflows, and systemd units.
+# When staged changes touch `arcos/` runtime or build files, builds `localhost/arcos:latest`
+# (running `bootc container lint --fatal-warnings`) and boots it in a rootless KVM VM via
+# `arcos/scripts/test-vm.sh`, caching the passing `arcos/` tree hash in `.git/arcos-vm-test.passed`.
+set -euo pipefail
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "${repo_root}"
+
+mapfile -t staged < <(git diff --cached --name-only --diff-filter=ACMR)
+if [[ ${#staged[@]} -eq 0 ]]; then
+    exit 0
+fi
+
+# 1. Fast static checks on staged files.
+sh_files=()
+yaml_files=()
+unit_files=()
+arcos_changed=false
+
+for f in "${staged[@]}"; do
+    [[ -f "${f}" ]] || continue
+    case "${f}" in
+    *.sh) sh_files+=("${f}") ;;
+    .github/workflows/*.yml | .github/workflows/*.yaml) yaml_files+=("${f}") ;;
+    *.service | *.timer | *.path) unit_files+=("${f}") ;;
+    *)
+        if head -n 1 "${f}" 2>/dev/null | grep -qE '^#!.*bash'; then
+            sh_files+=("${f}")
+        fi
+        ;;
+    esac
+
+    case "${f}" in
+    arcos/README.md | arcos/docs/*) ;;
+    arcos/*) arcos_changed=true ;;
+    esac
+done
+
+if [[ ${#sh_files[@]} -gt 0 ]]; then
+    echo "pre-commit: bash -n (${#sh_files[@]} script(s))"
+    bash -n "${sh_files[@]}"
+fi
+
+if [[ ${#yaml_files[@]} -gt 0 ]]; then
+    echo "pre-commit: validating workflow YAML (${#yaml_files[@]} file(s))"
+    python3 -c '
+import sys, yaml
+for path in sys.argv[1:]:
+    with open(path, encoding="utf-8") as fh:
+        yaml.safe_load(fh)
+' "${yaml_files[@]}"
+fi
+
+if [[ ${#unit_files[@]} -gt 0 ]] && command -v systemd-analyze > /dev/null 2>&1; then
+    echo "pre-commit: systemd-analyze verify (${#unit_files[@]} unit(s))"
+    systemd-analyze verify "${unit_files[@]}"
+fi
+
+# 2. Full local image build + KVM VM boot/sysext test whenever `arcos/` build or system files change.
+if [[ "${arcos_changed}" == true ]]; then
+    arcos_tree=$(git write-tree --prefix=arcos/)
+    git_dir=$(git rev-parse --git-dir)
+    cache_file="${git_dir}/arcos-vm-test.passed"
+
+    if [[ -f "${cache_file}" && "$(<"${cache_file}")" == "${arcos_tree}" ]]; then
+        echo "pre-commit: arcos/ VM test already passed for tree ${arcos_tree:0:12} (cached)"
+        exit 0
+    fi
+
+    if [[ "${ARCOS_SKIP_VM_TEST:-0}" == "1" ]]; then
+        echo "pre-commit: WARNING: skipping arcos/ VM test because ARCOS_SKIP_VM_TEST=1" >&2
+        exit 0
+    fi
+
+    if [[ -n "$(git diff --name-only -- arcos/)" ]]; then
+        echo "pre-commit: note: unstaged edits exist under arcos/; the local build uses the working tree" >&2
+    fi
+
+    echo "pre-commit: building localhost/arcos:latest and running KVM VM smoke test..."
+    base_image=$(arcos/scripts/base-image.sh arcos)
+    if podman image exists "${base_image}"; then
+        pull_flag="--pull=never"
+    else
+        pull_flag="--pull=missing"
+    fi
+    if [[ -f copr/output/rpms/repodata/repomd.xml ]]; then
+        env -u NOTIFY_SOCKET podman build "${pull_flag}" --no-hostname \
+            --file arcos/Containerfile \
+            --build-context rpms=copr/output/rpms \
+            --build-arg ARCOS_REPO=local \
+            --build-arg "BASE_IMAGE=${base_image}" \
+            --tag localhost/arcos:latest arcos
+    else
+        empty_rpms=$(mktemp -d /tmp/arcos-empty-rpms.XXXXXX)
+        trap 'rm -rf "${empty_rpms}"' EXIT
+        env -u NOTIFY_SOCKET podman build "${pull_flag}" --no-hostname \
+            --file arcos/Containerfile \
+            --build-context "rpms=${empty_rpms}" \
+            --build-arg ARCOS_REPO=copr \
+            --build-arg "BASE_IMAGE=${base_image}" \
+            --tag localhost/arcos:latest arcos
+        rm -rf "${empty_rpms}"
+    fi
+
+    arcos/scripts/test-vm.sh localhost/arcos:latest
+    printf '%s\n' "${arcos_tree}" > "${cache_file}"
+fi

@@ -9,3 +9,8 @@ mod sysext
 [private]
 default:
     @just --list --list-submodules
+
+# Enable repo-managed git hooks (.githooks/pre-commit: syntax, systemd verify, and arcos KVM VM test)
+setup-hooks:
+    git config core.hooksPath .githooks
+    @echo "Git hooks enabled (core.hooksPath = .githooks)"

@@ -27,10 +27,24 @@ build variant=variant:
         echo "variant must be arcos or arcos-nvidia, got '{{ variant }}'" >&2
         exit 1
     fi
-    exec podman build --pull=newer --no-hostname --build-context rpms=../copr/output/rpms \
-        --build-arg ARCOS_REPO=local \
+    if [[ -f ../copr/output/rpms/repodata/repomd.xml ]]; then
+        exec env -u NOTIFY_SOCKET podman build --pull=newer --no-hostname \
+            --build-context rpms=../copr/output/rpms \
+            --build-arg ARCOS_REPO=local \
+            --build-arg BASE_IMAGE="$(scripts/base-image.sh arcos)" \
+            --tag localhost/arcos:latest .
+    fi
+    empty_rpms=$(mktemp -d /tmp/arcos-empty-rpms.XXXXXX)
+    trap 'rm -rf "${empty_rpms}"' EXIT
+    env -u NOTIFY_SOCKET podman build --pull=newer --no-hostname \
+        --build-context "rpms=${empty_rpms}" \
+        --build-arg ARCOS_REPO=copr \
         --build-arg BASE_IMAGE="$(scripts/base-image.sh arcos)" \
         --tag localhost/arcos:latest .
+
+# Boot a built image in a rootless ephemeral KVM VM and verify boot, security, udev, and sysext merge
+test-vm variant="arcos":
+    scripts/test-vm.sh "localhost/{{ variant }}:latest"
 
 # Build the graphical installer ISO (needs sudo: bootc-image-builder runs in rootful podman)
 iso variant=variant:

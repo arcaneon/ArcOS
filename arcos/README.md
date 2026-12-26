@@ -34,8 +34,14 @@ just sysext::build rocm          # or cuda, on top of arcos
 just arcos::iso arcos-nvidia     # installer ISO, asks for sudo
 ```
 
-`just arcos::vm-disk` and `just arcos::run-vm` boot the image in a headless QEMU VM.
-Outputs land in `output/` (git-ignored).
+`just arcos::test-vm` boots `localhost/arcos:latest` in an ephemeral rootless KVM VM (`bcvk`)
+and checks boot settlement, zero failed systemd units, security defaults, `steam-devices` udev
+rules, and live EROFS `systemd-sysext` merge persistence. `just setup-hooks` enables the
+repo-managed `.githooks/pre-commit` hook so `arcos/` commits run this VM verification
+automatically.
+
+`just arcos::vm-disk` and `just arcos::run-vm` boot a persistent disk image in a headless QEMU
+VM with virgl display. Outputs land in `output/` (git-ignored).
 
 ## CI
 
