@@ -8,9 +8,10 @@ kernel_before=$(rpm -q kernel-core)
 # No toolbox workflow on ArcOS.
 dnf5 -y remove toolbox
 
-# System utilities and fonts that Fedora's base-atomic omits.
+# System utilities, controller udev rules (for Flatpak Steam/gamepads), and CJK fonts that
+# Fedora's base-atomic omits.
 dnf5 -y install \
-    just flatpak-spawn fuse vim-enhanced libva-utils google-noto-sans-cjk-fonts
+    just flatpak-spawn fuse vim-enhanced libva-utils steam-devices google-noto-sans-cjk-fonts
 
 # Compilers, and the -devel libraries GPUI and Smithay need. Toolchains (rustup, mise, pnpm,
 # Homebrew) are installed per user in $HOME.
