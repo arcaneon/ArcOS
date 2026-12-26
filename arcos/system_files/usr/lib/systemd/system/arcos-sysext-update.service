@@ -7,12 +7,14 @@ StartLimitIntervalSec=30min
 StartLimitBurst=3
 
 [Service]
-Type=oneshot
+# Type=exec keeps boot non-blocking (multi-user.target / graphical.target do not wait on multi-GB
+# first-boot downloads). Must run in the host mount namespace (no ProtectHome=/PrivateTmp=) so
+# systemd-sysext's /usr overlayfs mount persists after the unit exits.
+Type=exec
 ExecStart=/usr/libexec/arcos/arcos-sysext sync
-TimeoutStartSec=20min
+RuntimeMaxSec=20min
 Restart=on-failure
 RestartSec=5min
-ProtectHome=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 SystemCallArchitectures=native
 
